@@ -1,0 +1,109 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/lib/db";
+import { requireTeacher } from "@/lib/auth/session";
+import { generateSubjectCode } from "@/lib/codes";
+import { removeSubjectFolder } from "@/lib/storage";
+import { fieldErrorsFrom, SUBJECT_COLORS, type FormState } from "@/lib/validation";
+
+const subjectSchema = z.object({
+  name: z.string().trim().min(2, "Le nom de la matière est obligatoire.").max(60, "60 caractères maximum."),
+  level: z.string().trim().min(1, "La classe / le niveau est obligatoire.").max(40, "40 caractères maximum."),
+  description: z.string().trim().max(500, "500 caractères maximum.").optional(),
+  color: z.enum(SUBJECT_COLORS).catch(SUBJECT_COLORS[0]),
+});
+
+/** Vérifie que la matière appartient bien au professeur connecté. */
+export async function getOwnedSubject(subjectId: string, teacherId: string) {
+  if (!z.uuid().safeParse(subjectId).success) return null;
+  const [subject] = await db
+    .select()
+    .from(schema.subjects)
+    .where(and(eq(schema.subjects.id, subjectId), eq(schema.subjects.teacherId, teacherId)))
+    .limit(1);
+  return subject ?? null;
+}
+
+export async function createSubjectAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const teacher = await requireTeacher();
+  const raw = Object.fromEntries(formData) as Record<string, string>;
+  const parsed = subjectSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
+
+  let created: { id: string } | undefined;
+  for (let i = 0; i < 5 && !created; i++) {
+    try {
+      [created] = await db
+        .insert(schema.subjects)
+        .values({
+          teacherId: teacher.id,
+          name: parsed.data.name,
+          level: parsed.data.level,
+          description: parsed.data.description || null,
+          color: parsed.data.color,
+          code: generateSubjectCode(parsed.data.name),
+        })
+        .returning({ id: schema.subjects.id });
+    } catch (e) {
+      // Collision très rare sur le code unique : on réessaie avec un nouveau code.
+      if (i === 4) {
+        console.error(e);
+        return { error: "Impossible de créer la matière. Réessayez.", values: raw };
+      }
+    }
+  }
+
+  revalidatePath("/prof", "layout");
+  redirect(`/prof/matieres/${created!.id}`);
+}
+
+export async function updateSubjectAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const teacher = await requireTeacher();
+  const subjectId = String(formData.get("subjectId") ?? "");
+  const subject = await getOwnedSubject(subjectId, teacher.id);
+  if (!subject) return { error: "Matière introuvable." };
+
+  const raw = Object.fromEntries(formData) as Record<string, string>;
+  const parsed = subjectSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
+
+  // Le code de la matière ne change jamais.
+  await db
+    .update(schema.subjects)
+    .set({
+      name: parsed.data.name,
+      level: parsed.data.level,
+      description: parsed.data.description || null,
+      color: parsed.data.color,
+    })
+    .where(eq(schema.subjects.id, subject.id));
+
+  revalidatePath("/prof", "layout");
+  return { ok: true, message: "Matière mise à jour." };
+}
+
+export async function deleteSubjectAction(formData: FormData) {
+  const teacher = await requireTeacher();
+  const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
+  if (!subject) return;
+  await db.delete(schema.subjects).where(eq(schema.subjects.id, subject.id));
+  await removeSubjectFolder(subject.id);
+  revalidatePath("/prof", "layout");
+  redirect("/prof/matieres");
+}
+
+export async function removeStudentAction(formData: FormData) {
+  const teacher = await requireTeacher();
+  const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
+  const studentId = String(formData.get("studentId") ?? "");
+  if (!subject || !z.uuid().safeParse(studentId).success) return;
+  await db
+    .delete(schema.enrollments)
+    .where(and(eq(schema.enrollments.subjectId, subject.id), eq(schema.enrollments.studentId, studentId)));
+  revalidatePath(`/prof/matieres/${subject.id}`);
+  revalidatePath("/prof");
+}

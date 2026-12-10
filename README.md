@@ -1,0 +1,214 @@
+<p align="center">
+  <img src="public/logo.svg" width="88" alt="Logo Pensa" />
+</p>
+
+<h1 align="center">Pensa</h1>
+<p align="center"><strong>L'IA qui fait réfléchir, pas copier.</strong><br/>Projet pour Ryze Hacks 2026 — thème « AI in Education ».</p>
+
+---
+
+## L'idée
+
+- **L'élève** fait ses exercices avec un tuteur IA qui **ne donne jamais la réponse** : seulement des indices.
+- **Le professeur** voit **les erreurs de toute la classe**, **qui a besoin d'aide**, et l'IA lui dit **quoi revoir demain**.
+
+Cette version contient **l'espace professeur complet**. L'espace élève permet pour l'instant de créer un compte et de rejoindre une matière avec un code.
+
+## Fonctionnalités
+
+**Comptes**
+- Inscription en choisissant **Professeur** ou **Élève** (nom d'utilisateur, e-mail, mot de passe).
+- Connexion avec l'e-mail **ou** le nom d'utilisateur.
+- **Mot de passe oublié** : un code à 6 chiffres est envoyé par e-mail (valable 15 min, 5 essais max), puis on choisit un nouveau mot de passe.
+- Sessions sécurisées (cookie `httpOnly` signé), mots de passe chiffrés avec bcrypt.
+- Chaque utilisateur est envoyé vers **son espace** ; un élève ne peut pas ouvrir l'espace professeur.
+
+**Espace professeur**
+- **Matières** : nom*, classe/niveau*, description, couleur. Chaque matière reçoit un **code unique qui ne change jamais** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom).
+- **Cours** : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
+- **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Règle fixe : l'IA ne donne jamais la réponse.
+- **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
+- **Tableau de bord** :
+  - nombre de matières, d'élèves, de cours et de devoirs ;
+  - chaque matière avec son code, ses élèves, ses cours, ses devoirs et son taux de réussite ;
+  - graphique par matière ;
+  - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;
+  - **élèves qui ont besoin d'aide** et **élèves autonomes** ;
+  - **conseil de l'IA pour le prochain cours** (Claude). Sans clé API, Pensa donne un conseil simple calculé sans IA.
+
+## Technologies
+
+| Partie | Outil |
+|---|---|
+| Front-end | Next.js 16 (App Router), React 19, TypeScript |
+| Design | Tailwind CSS 4, composants shadcn/ui (Radix), icônes Lucide, graphiques Recharts, police Inter |
+| Back-end | Server Actions + routes API Next.js |
+| Base de données | PostgreSQL 16 + Drizzle ORM (migrations SQL dans `drizzle/`) |
+| Authentification | jose (JWT) + bcryptjs |
+| E-mails | Nodemailer (Mailpit en local) |
+| IA | API Claude (`@anthropic-ai/sdk`) |
+| Lancement | Docker + Docker Compose |
+
+## Démarrer avec Docker (recommandé)
+
+Il faut seulement **Docker Desktop** (ou Docker + Docker Compose).
+
+**1. Récupérer le projet**
+
+```bash
+git clone https://github.com/CompteDeve/pense.git
+```
+
+```bash
+cd pense
+```
+
+**2. (Facultatif) Ajouter votre clé IA et un secret**
+
+Créez un fichier `.env` à côté de `docker-compose.yml` :
+
+```bash
+echo "ANTHROPIC_API_KEY=votre-cle" >> .env
+```
+
+```bash
+echo "AUTH_SECRET=$(openssl rand -hex 32)" >> .env
+```
+
+Sans clé IA, tout fonctionne : le conseil est alors généré sans IA.
+
+**3. Lancer l'application**
+
+```bash
+docker compose up -d --build
+```
+
+Au premier lancement, la base de données est créée et des **données de démo** sont ajoutées.
+
+**4. Ouvrir**
+
+| Adresse | Contenu |
+|---|---|
+| http://localhost:3000 | L'application Pensa |
+| http://localhost:8025 | Mailpit : la boîte mail de test (les codes « mot de passe oublié » arrivent ici) |
+
+**Comptes de démo**
+
+| Rôle | E-mail | Mot de passe |
+|---|---|---|
+| Professeur | `prof@pensa.app` | `Pensa2026!` |
+| Élève | `yanis@eleve.pensa.app` (ou `sara@…`, `adam@…`) | `Eleve2026!` |
+
+### Commandes Docker utiles
+
+Voir les logs de l'application :
+
+```bash
+docker compose logs -f app
+```
+
+Arrêter :
+
+```bash
+docker compose down
+```
+
+Tout effacer (base de données et fichiers déposés compris) :
+
+```bash
+docker compose down -v
+```
+
+Reconstruire après une modification du code :
+
+```bash
+docker compose up -d --build app
+```
+
+Lancer sans les données de démo :
+
+```bash
+SEED_DEMO=false docker compose up -d --build
+```
+
+## Développer sans Docker pour l'application
+
+Il faut Node.js 22. On garde Docker seulement pour PostgreSQL et Mailpit.
+
+```bash
+docker compose up -d db mailpit
+```
+
+```bash
+cp .env.example .env
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run db:migrate
+```
+
+```bash
+npm run db:seed
+```
+
+```bash
+npm run dev
+```
+
+Puis ouvrez http://localhost:3000.
+
+| Commande | Rôle |
+|---|---|
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build de production |
+| `npm run lint` | Vérifier le code |
+| `npm run typecheck` | Vérifier les types TypeScript |
+| `npm run db:generate` | Créer une migration après une modification de `src/lib/db/schema.ts` |
+| `npm run db:migrate` | Appliquer les migrations |
+| `npm run db:seed` | Ajouter les données de démo |
+
+## Variables d'environnement
+
+Voir `.env.example`. Les principales :
+
+| Variable | Rôle |
+|---|---|
+| `DATABASE_URL` | Connexion PostgreSQL |
+| `AUTH_SECRET` | Secret des sessions (32 caractères minimum) — **à changer en production** |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Envoi des e-mails. Sans `SMTP_HOST`, le code s'affiche dans les logs du serveur |
+| `ANTHROPIC_API_KEY` | Clé de l'API Claude (facultatif) |
+| `UPLOAD_DIR`, `MAX_UPLOAD_MB` | Dossier et taille maximum des fichiers déposés |
+| `SEED_DEMO` | `true` pour créer les données de démo au démarrage du conteneur |
+| `COOKIE_SECURE` | `true` en production derrière HTTPS |
+
+## Organisation du code
+
+```
+src/
+├── app/
+│   ├── page.tsx                  → page d'accueil
+│   ├── (auth)/                   → connexion, inscription, mot de passe oublié, nouveau mot de passe
+│   ├── prof/                     → espace professeur (tableau de bord, matières, page d'une matière)
+│   ├── eleve/                    → espace élève (rejoindre une matière)
+│   └── api/                      → dépôt et téléchargement de fichiers, état du serveur
+├── components/
+│   ├── ui/                       → composants shadcn/ui
+│   ├── prof/                     → composants de l'espace professeur
+│   └── brand/                    → logo
+└── lib/
+    ├── db/schema.ts              → tables de la base de données
+    ├── actions/                  → actions serveur (comptes, matières, cours, devoirs, IA)
+    ├── auth/                     → sessions et mots de passe
+    ├── stats.ts                  → calculs du tableau de bord
+    └── ai.ts                     → conseil de l'IA
+scripts/                          → migrations et données de démo
+drizzle/                          → migrations SQL
+```
+
+## Prochaine étape
+
+L'espace élève complet : lire les cours, faire les devoirs avec le **tuteur à indices**, et voir ses progrès. Les résultats des élèves alimentent automatiquement le tableau de bord du professeur (table `attempts`).

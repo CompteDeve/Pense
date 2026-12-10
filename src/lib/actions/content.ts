@@ -1,0 +1,150 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/lib/db";
+import { requireTeacher } from "@/lib/auth/session";
+import { removeStored } from "@/lib/storage";
+import { fieldErrorsFrom, type FormState } from "@/lib/validation";
+import { getOwnedSubject } from "./subjects";
+
+/* ------------------------------ Cours (liens) ----------------------------- */
+
+const linkSchema = z.object({
+  title: z.string().trim().min(2, "Le titre est obligatoire.").max(120),
+  description: z.string().trim().max(500).optional(),
+  url: z.url({ message: "Lien invalide (ex. https://www.youtube.com/...)." }).refine((u) => /^https?:\/\//i.test(u), "Le lien doit commencer par http:// ou https://"),
+});
+
+export async function addLinkResourceAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const teacher = await requireTeacher();
+  const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
+  if (!subject) return { error: "Matière introuvable." };
+
+  const raw = Object.fromEntries(formData) as Record<string, string>;
+  const parsed = linkSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
+
+  await db.insert(schema.resources).values({
+    subjectId: subject.id,
+    title: parsed.data.title,
+    description: parsed.data.description || null,
+    kind: "link",
+    url: parsed.data.url,
+  });
+  revalidatePath(`/prof/matieres/${subject.id}`);
+  revalidatePath("/prof");
+  return { ok: true, message: "Lien ajouté." };
+}
+
+export async function deleteResourceAction(formData: FormData) {
+  const teacher = await requireTeacher();
+  const resourceId = String(formData.get("resourceId") ?? "");
+  if (!z.uuid().safeParse(resourceId).success) return;
+
+  const [row] = await db
+    .select({ resource: schema.resources, teacherId: schema.subjects.teacherId })
+    .from(schema.resources)
+    .innerJoin(schema.subjects, eq(schema.subjects.id, schema.resources.subjectId))
+    .where(eq(schema.resources.id, resourceId))
+    .limit(1);
+  if (!row || row.teacherId !== teacher.id) return;
+
+  await db.delete(schema.resources).where(eq(schema.resources.id, resourceId));
+  await removeStored(row.resource.storagePath);
+  revalidatePath(`/prof/matieres/${row.resource.subjectId}`);
+  revalidatePath("/prof");
+}
+
+/* --------------------------------- Devoirs -------------------------------- */
+
+const assignmentSchema = z.object({
+  title: z.string().trim().min(2, "Le titre du devoir est obligatoire.").max(120),
+  instructions: z.string().trim().max(2000).optional(),
+  dueAt: z
+    .string()
+    .optional()
+    .transform((v) => (v ? new Date(v) : null))
+    .refine((d) => d === null || !Number.isNaN(d.getTime()), "Date invalide."),
+  maxHints: z.coerce.number().int().min(1, "Au moins 1 indice.").max(5, "5 indices maximum."),
+  exercises: z
+    .array(
+      z.object({
+        statement: z.string().trim().min(1, "Chaque exercice doit avoir un énoncé.").max(2000),
+        expectedAnswer: z.string().trim().max(500).optional(),
+      }),
+    )
+    .min(1, "Ajoutez au moins un exercice.")
+    .max(30, "30 exercices maximum."),
+});
+
+export async function createAssignmentAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const teacher = await requireTeacher();
+  const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
+  if (!subject) return { error: "Matière introuvable." };
+
+  const statements = formData.getAll("statement").map(String);
+  const answers = formData.getAll("expectedAnswer").map(String);
+  const exercises = statements
+    .map((statement, i) => ({ statement, expectedAnswer: answers[i] ?? "" }))
+    .filter((e) => e.statement.trim() || e.expectedAnswer.trim());
+
+  const parsed = assignmentSchema.safeParse({
+    title: formData.get("title"),
+    instructions: formData.get("instructions") ?? undefined,
+    dueAt: formData.get("dueAt") || undefined,
+    maxHints: formData.get("maxHints") ?? 3,
+    exercises,
+  });
+  if (!parsed.success) {
+    return {
+      fieldErrors: fieldErrorsFrom(parsed.error),
+      values: { title: String(formData.get("title") ?? ""), instructions: String(formData.get("instructions") ?? "") },
+    };
+  }
+
+  await db.transaction(async (tx) => {
+    const [assignment] = await tx
+      .insert(schema.assignments)
+      .values({
+        subjectId: subject.id,
+        title: parsed.data.title,
+        instructions: parsed.data.instructions || null,
+        dueAt: parsed.data.dueAt,
+        maxHints: parsed.data.maxHints,
+        neverGiveAnswer: true,
+      })
+      .returning({ id: schema.assignments.id });
+    await tx.insert(schema.exercises).values(
+      parsed.data.exercises.map((e, i) => ({
+        assignmentId: assignment.id,
+        position: i + 1,
+        statement: e.statement,
+        expectedAnswer: e.expectedAnswer || null,
+      })),
+    );
+  });
+
+  revalidatePath(`/prof/matieres/${subject.id}`);
+  revalidatePath("/prof");
+  return { ok: true, message: "Devoir publié." };
+}
+
+export async function deleteAssignmentAction(formData: FormData) {
+  const teacher = await requireTeacher();
+  const assignmentId = String(formData.get("assignmentId") ?? "");
+  if (!z.uuid().safeParse(assignmentId).success) return;
+
+  const [row] = await db
+    .select({ subjectId: schema.assignments.subjectId })
+    .from(schema.assignments)
+    .innerJoin(schema.subjects, eq(schema.subjects.id, schema.assignments.subjectId))
+    .where(and(eq(schema.assignments.id, assignmentId), eq(schema.subjects.teacherId, teacher.id)))
+    .limit(1);
+  if (!row) return;
+
+  await db.delete(schema.assignments).where(eq(schema.assignments.id, assignmentId));
+  revalidatePath(`/prof/matieres/${row.subjectId}`);
+  revalidatePath("/prof");
+}
