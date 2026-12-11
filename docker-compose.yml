@@ -10,21 +10,23 @@ services:
       POSTGRES_DB: pensa
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # Port sur votre ordinateur (5433 pour ne pas gêner un autre PostgreSQL). Changez-le avec DB_PORT dans .env
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pensa -d pensa"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  # Boîte mail de test : les e-mails (codes de mot de passe) s'affichent sur http://localhost:8025
+  # Boîte mail de test : les e-mails (codes de mot de passe) s'affichent sur http://localhost:8026
+  # (8026 pour ne pas gêner un autre Mailpit déjà lancé). Changez-le avec MAIL_PORT dans .env
   mailpit:
     image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "${MAIL_PORT:-8026}:8025"
+      - "${SMTP_PORT_HOST:-1026}:1025"
 
   app:
     build: .
@@ -34,12 +36,13 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+    # L'application : http://localhost:3000. Changez-le avec APP_PORT dans .env
     ports:
-      - "3000:3000"
+      - "${APP_PORT:-3000}:3000"
     environment:
       DATABASE_URL: postgres://pensa:pensa@db:5432/pensa
       AUTH_SECRET: ${AUTH_SECRET:-change-moi-avec-une-longue-phrase-secrete-de-32-caracteres}
-      APP_URL: http://localhost:3000
+      APP_URL: http://localhost:${APP_PORT:-3000}
       COOKIE_SECURE: "false"
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"

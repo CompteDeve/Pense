@@ -90,7 +90,20 @@ Au premier lancement, la base de données est créée et des **données de démo
 | Adresse | Contenu |
 |---|---|
 | http://localhost:3000 | L'application Pensa |
-| http://localhost:8025 | Mailpit : la boîte mail de test (les codes « mot de passe oublié » arrivent ici) |
+| http://localhost:8026 | Mailpit : la boîte mail de test (les codes « mot de passe oublié » arrivent ici) |
+
+**Erreur « port is already allocated » ?**
+
+Un autre programme utilise déjà ce port. Créez un fichier `.env` et choisissez d'autres ports, par exemple :
+
+```env
+APP_PORT=3001
+MAIL_PORT=8027
+SMTP_PORT_HOST=1027
+DB_PORT=5434
+```
+
+Puis relancez : `docker compose down` puis `docker compose up -d`.
 
 **Comptes de démo**
 
