@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { asc, desc, eq, sql } from "drizzle-orm";
-import { ExternalLinkIcon, PencilIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon, PencilIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { deleteSubjectAction, getOwnedSubject, removeStudentAction } from "@/lib/actions/subjects";
@@ -324,13 +324,9 @@ export default async function SubjectPage({ params }: Params) {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <nav aria-label="Fil d'Ariane" className="text-sm text-muted-foreground">
-        <Link href="/prof/matieres" className="hover:text-navy">
-          Mes matières
-        </Link>
-        <span className="mx-2" aria-hidden>/</span>
-        <span className="text-navy">{subject.name}</span>
-      </nav>
+      <Link href="/prof/matieres" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-navy">
+        <ArrowLeftIcon className="size-4" /> Mes matières
+      </Link>
 
       {/* En-tête de la matière */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -345,8 +341,8 @@ export default async function SubjectPage({ params }: Params) {
             <SubjectFormDialog
               subject={subject}
               trigger={
-                <Button variant="outline" size="sm">
-                  <PencilIcon /> Modifier
+                <Button variant="outline" size="sm" aria-label="Modifier la matière">
+                  <PencilIcon />
                 </Button>
               }
             />
@@ -357,8 +353,8 @@ export default async function SubjectPage({ params }: Params) {
               description="Les cours, devoirs, résultats et inscriptions des élèves seront définitivement supprimés."
               confirmLabel="Supprimer la matière"
               trigger={
-                <Button variant="outline" size="sm" className="text-muted-foreground hover:border-red-200 hover:bg-red-50 hover:text-destructive">
-                  <Trash2Icon /> Supprimer
+                <Button variant="outline" size="sm" className="hover:border-red-200 hover:bg-red-50 hover:text-destructive" aria-label="Supprimer la matière">
+                  <Trash2Icon />
                 </Button>
               }
             />
@@ -371,8 +367,8 @@ export default async function SubjectPage({ params }: Params) {
             <p className="font-mono text-xl font-semibold tracking-[0.12em] text-navy">{subject.code}</p>
             <CopyButton value={subject.code} toastText="Code copié" variant="ghost" />
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Ce code ne change jamais. Vos élèves l&apos;entrent pour rejoindre la matière.</p>
-          <CopyButton value={invite} label="Copier l'invitation" toastText="Invitation copiée" variant="default" size="default" className="mt-4 w-full" />
+          <p className="mt-2 text-xs text-muted-foreground">Ce code ne change jamais.</p>
+          <CopyButton value={invite} label="Inviter" toastText="Invitation copiée" variant="default" size="default" className="mt-4 w-full" />
         </div>
       </div>
 

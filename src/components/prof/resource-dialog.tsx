@@ -140,9 +140,7 @@ function FileForm({ subjectId, maxMb, onDone }: { subjectId: string; maxMb: numb
             dragging ? "border-primary bg-secondary" : "border-input hover:border-primary hover:bg-secondary/40",
           )}
         >
-          <span className="text-sm font-semibold text-navy">
-            Glissez un fichier ici ou <span className="text-primary underline underline-offset-4">parcourez</span>
-          </span>
+          <span className="text-sm font-semibold text-navy">Glissez un fichier ici ou cliquez</span>
           <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP · max {maxMb} Mo</span>
         </button>
       ) : (

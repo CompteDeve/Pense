@@ -80,7 +80,7 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
             {rows.map((key, i) => (
               <div key={key} className="grid grid-cols-1 gap-2 rounded-lg border border-border p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">Exercice {i + 1}</span>
+                  <span className="inline-flex size-6 items-center justify-center rounded-md bg-muted font-mono text-xs font-semibold text-navy">{i + 1}</span>
                   {rows.length > 1 && (
                     <Button type="button" variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-destructive" onClick={() => setRows((r) => r.filter((k) => k !== key))} aria-label="Supprimer l'exercice">
                       <Trash2Icon />

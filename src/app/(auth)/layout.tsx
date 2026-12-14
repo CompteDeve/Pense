@@ -4,7 +4,7 @@ import { Logo } from "@/components/brand/logo";
 const POINTS = [
   "Des indices au lieu des réponses",
   "Les erreurs de toute la classe en un coup d'œil",
-  "Un conseil concret pour le prochain cours",
+  "Un conseil de l'IA pour le prochain cours",
 ];
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -29,7 +29,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </ol>
         </div>
-        <p className="text-xs text-blue-100/50">© {new Date().getFullYear()} Pensa — Projet Ryze Hacks 2026</p>
+        <div />
       </aside>
       <main className="flex flex-col bg-white">
         <div className="flex items-center border-b border-border px-5 py-4 lg:hidden">

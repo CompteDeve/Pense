@@ -6,33 +6,19 @@ import { getCurrentUser, homeFor } from "@/lib/auth/session";
 const STEPS = [
   {
     n: "01",
-    title: "Le professeur prépare",
-    text: "Il crée ses matières, dépose ses cours (PDF, Word, vidéos) et publie ses devoirs. Chaque matière a un code unique à partager.",
+    title: "Le professeur crée",
+    text: "Ses matières, ses cours (PDF, Word, vidéos) et ses devoirs. Chaque matière a un code unique à partager.",
   },
   {
     n: "02",
     title: "L'élève réfléchit",
-    text: "Pendant le devoir, l'IA ne donne jamais la réponse. Elle propose des indices, du plus petit au plus grand.",
+    text: "L'IA ne donne jamais la réponse : elle propose des indices, du plus petit au plus grand.",
   },
   {
     n: "03",
     title: "Le professeur voit tout",
-    text: "Les erreurs fréquentes de la classe, les élèves à aider, et ce qu'il faut revoir au prochain cours.",
+    text: "Erreurs fréquentes de la classe, élèves à aider et conseil de l'IA pour le prochain cours.",
   },
-];
-
-const TEACHER = [
-  "Matières avec un code unique, comme une classe en ligne",
-  "Cours et devoirs au même endroit",
-  "Les erreurs de toute la classe en un coup d'œil",
-  "Un conseil concret pour le prochain cours",
-];
-
-const STUDENT = [
-  "Rejoindre une matière avec un simple code",
-  "Lire les cours de son professeur",
-  "Des indices au lieu des réponses toutes faites",
-  "Apprendre à trouver seul, pas à copier",
 ];
 
 export default async function HomePage() {
@@ -69,93 +55,41 @@ export default async function HomePage() {
       <section className="border-b border-border">
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-16 lg:grid-cols-[1fr_1.05fr] lg:py-24">
           <div>
-            <p className="text-sm font-medium text-primary">Pour les professeurs et leurs élèves</p>
+            <p className="text-sm font-medium text-primary">L&apos;IA au service de l&apos;école</p>
             <h1 className="mt-4 text-4xl leading-[1.05] font-bold tracking-tight text-navy sm:text-5xl lg:text-[56px]">
               L&apos;IA qui fait <span className="text-primary">réfléchir</span>, pas copier.
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground">
-              Pensa guide l&apos;élève avec des indices au lieu de donner la réponse, et montre au professeur ce que sa
-              classe n&apos;a pas compris.
+              Pensa guide l&apos;élève avec des indices au lieu de donner la réponse, et montre au professeur ce que
+              sa classe n&apos;a pas compris.
             </p>
-            <dl className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-border pt-6">
-              {[
-                ["0", "réponse donnée par l'IA"],
-                ["1", "code par matière"],
-                ["2", "espaces : prof et élève"],
-              ].map(([n, l]) => (
-                <div key={l}>
-                  <dt className="sr-only">{l}</dt>
-                  <dd className="text-3xl font-bold tracking-tight text-navy tabular-nums">{n}</dd>
-                  <dd className="mt-1 text-xs leading-snug text-muted-foreground">{l}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
 
-          {/* Aperçu du produit */}
-          <div className="relative">
-            <div className="rounded-2xl border border-border bg-muted p-3 sm:p-4">
-              <div className="rounded-xl border border-border bg-white">
-                <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-                  <div>
-                    <p className="text-sm font-semibold text-navy">Mathématiques · 3e B</p>
-                    <p className="text-xs text-muted-foreground">Devoir : équations du premier degré</p>
-                  </div>
-                  <span className="rounded-md bg-secondary px-2 py-1 font-mono text-[11px] font-semibold tracking-wider text-accent-foreground">
-                    MAT-7K3QX9
-                  </span>
+          {/* Aperçu */}
+          <div className="rounded-2xl border border-border bg-muted p-3 sm:p-4">
+            <div className="rounded-xl border border-border bg-white p-5">
+              <p className="text-xs font-medium text-muted-foreground">Exercice 1</p>
+              <p className="mt-1 text-lg font-semibold text-navy">Trouve x : 2x + 5 = 13</p>
+              <div className="mt-4 grid gap-2.5 text-sm">
+                <div className="rounded-lg border-l-2 border-red-500 bg-red-50 px-4 py-3 text-red-700">
+                  Yanis : 2x = 13 + 5, donc x = 9
                 </div>
-
-                <div className="grid gap-5 p-5">
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Erreurs fréquentes de la classe</p>
-                    <div className="mt-3 grid gap-3">
-                      {[
-                        ["Changement de signe", 64, "bg-navy"],
-                        ["Priorité des opérations", 28, "bg-primary"],
-                        ["Division par le coefficient", 12, "bg-sky"],
-                      ].map(([label, pct, color]) => (
-                        <div key={label as string}>
-                          <div className="flex items-baseline justify-between text-sm">
-                            <span className="text-foreground">{label}</span>
-                            <span className="font-semibold text-navy tabular-nums">{pct} %</span>
-                          </div>
-                          <div className="mt-1.5 h-1.5 rounded-full bg-muted">
-                            <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg border border-border p-3.5">
-                      <p className="text-xs font-medium text-muted-foreground">À aider en priorité</p>
-                      <div className="mt-2.5 grid gap-2">
-                        {[
-                          ["AD", "Adam", "4 indices / exercice"],
-                          ["LI", "Lina", "38 % de réussite"],
-                        ].map(([i, n, r]) => (
-                          <div key={n} className="flex items-center gap-2.5">
-                            <span className="inline-flex size-7 items-center justify-center rounded-full bg-red-50 text-[10px] font-semibold text-red-700">
-                              {i}
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-medium text-navy">{n}</span>
-                              <span className="block truncate text-[11px] text-muted-foreground">{r}</span>
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-navy p-3.5 text-white">
-                      <p className="text-xs font-medium text-sky">Pour demain</p>
-                      <p className="mt-2 text-sm leading-relaxed text-blue-50">
-                        Revoir 10 minutes le changement de signe, avec 2 exemples au tableau.
-                      </p>
-                    </div>
-                  </div>
+                <div className="rounded-lg border-l-2 border-emerald-500 bg-emerald-50 px-4 py-3 text-emerald-700">
+                  Yanis : 2x = 13 − 5 = 8, donc x = 4
                 </div>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4">
+              <div className="rounded-xl border border-border bg-white p-4">
+                <p className="text-3xl font-semibold tracking-tight text-navy tabular-nums">64 %</p>
+                <p className="mt-1 text-sm text-muted-foreground">se trompent de signe</p>
+                <div className="mt-3 h-1.5 rounded-full bg-muted">
+                  <div className="h-full w-[64%] rounded-full bg-navy" />
+                </div>
+              </div>
+              <div className="rounded-xl bg-navy p-4 text-white">
+                <p className="text-sm font-semibold">Conseil IA</p>
+                <p className="mt-1 text-sm leading-relaxed text-blue-100/80">Revoir les signes 10 min demain.</p>
               </div>
             </div>
           </div>
@@ -179,34 +113,14 @@ export default async function HomePage() {
         </ol>
       </section>
 
-      {/* Pour qui */}
-      <section className="border-y border-border bg-muted">
-        <div className="mx-auto grid max-w-6xl gap-5 px-5 py-20 md:grid-cols-2">
-          {[
-            { title: "Pour le professeur", items: TEACHER },
-            { title: "Pour l'élève", items: STUDENT },
-          ].map((col) => (
-            <div key={col.title} className="rounded-xl border border-border bg-white p-7">
-              <h3 className="text-lg font-semibold text-navy">{col.title}</h3>
-              <ul className="mt-5 grid gap-3.5">
-                {col.items.map((t) => (
-                  <li key={t} className="flex gap-3 text-sm text-foreground">
-                    <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* Appel à l'action */}
-      <section className="mx-auto max-w-6xl px-5 py-20">
+      <section className="mx-auto max-w-6xl px-5 pb-20">
         <div className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-navy px-8 py-10 md:flex-row md:items-center md:px-12">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-white">Le professeur garde le contrôle.</h2>
-            <p className="mt-2 text-blue-100/75">C&apos;est lui qui fixe les règles. L&apos;IA aide, elle ne remplace pas.</p>
+            <h2 className="text-2xl font-bold tracking-tight text-white">Le professeur garde le contrôle</h2>
+            <p className="mt-2 text-blue-100/75">
+              C&apos;est le professeur qui fixe les règles. L&apos;IA aide, elle ne remplace pas.
+            </p>
           </div>
           <Button asChild size="lg" className="bg-white text-navy hover:bg-blue-50">
             <Link href="/inscription?role=teacher">Commencer gratuitement</Link>

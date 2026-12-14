@@ -16,7 +16,7 @@ export default async function SubjectsPage() {
     <div className="grid grid-cols-1 gap-8">
       <PageHeader
         title="Mes matières"
-        description={`${subjects.length} matière(s). Ouvrez une matière pour gérer ses cours, devoirs et élèves.`}
+        description={`${subjects.length} matière(s). Cliquez sur une matière pour gérer ses cours, devoirs et élèves.`}
         actions={<SubjectFormDialog />}
       />
 
@@ -37,12 +37,6 @@ export default async function SubjectsPage() {
                   </h2>
                   <p className="mt-0.5 text-sm text-muted-foreground">{s.level}</p>
                 </div>
-                {s.successRate !== null && (
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-semibold text-navy tabular-nums">{s.successRate} %</span>
-                    <span className="block text-[11px] text-muted-foreground">réussite</span>
-                  </span>
-                )}
               </div>
 
               {s.description && <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{s.description}</p>}
@@ -74,7 +68,6 @@ export default async function SubjectsPage() {
           trigger={
             <button className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-transparent text-center transition hover:border-primary hover:bg-white">
               <span className="text-sm font-semibold text-navy">Nouvelle matière</span>
-              <span className="text-xs text-muted-foreground">Un code unique sera créé</span>
             </button>
           }
         />

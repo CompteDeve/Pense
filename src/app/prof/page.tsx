@@ -4,6 +4,7 @@ import { requireTeacher } from "@/lib/auth/session";
 import { countDistinctStudents, getSubjectSummaries } from "@/lib/stats";
 import { buildInsightSubjects } from "@/lib/teacher-data";
 import { ClassInsights } from "@/components/prof/class-insights";
+import { ChartLegend, SubjectsChart } from "@/components/prof/subjects-chart";
 import { KpiStrip, PageHeader } from "@/components/prof/page-parts";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectCodeChip } from "@/components/copy-button";
@@ -63,13 +64,13 @@ export default async function DashboardPage() {
             items={[
               { label: "Matières", value: subjects.length, hint: "Chacune avec son code unique" },
               { label: "Élèves", value: studentCount, hint: "Élèves différents inscrits" },
-              { label: "Cours déposés", value: totals.resources, hint: "PDF, Word, vidéos, liens" },
+              { label: "Cours déposés", value: totals.resources, hint: "PDF, Word, vidéos, liens…" },
               { label: "Devoirs", value: totals.assignments, hint: `${totals.exercises} exercice(s) au total` },
             ]}
           />
 
-          <div className="grid grid-cols-1 gap-4">
-            <Card>
+          <div className="grid grid-cols-1 gap-4 2xl:grid-cols-5">
+            <Card className="2xl:col-span-3">
               <CardHeader className="flex-row items-start justify-between gap-4">
                 <div className="grid grid-cols-1 gap-1.5">
                   <CardTitle>Vos matières</CardTitle>
@@ -126,6 +127,17 @@ export default async function DashboardPage() {
               </CardContent>
             </Card>
 
+
+            <Card className="2xl:col-span-2">
+              <CardHeader>
+                <CardTitle>Vue d&apos;ensemble</CardTitle>
+                <CardDescription>Élèves, cours et devoirs par matière.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4">
+                <SubjectsChart data={subjects.map((s) => ({ name: s.name.length > 12 ? `${s.name.slice(0, 11)}…` : s.name, students: s.students, resources: s.resources, assignments: s.assignments }))} />
+                <ChartLegend />
+              </CardContent>
+            </Card>
           </div>
 
           <section className="grid grid-cols-1 gap-4">

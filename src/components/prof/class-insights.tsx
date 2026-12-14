@@ -5,6 +5,7 @@ import { Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { generateAdviceAction } from "@/lib/actions/advice";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/select";
@@ -34,7 +35,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
     startTransition(async () => {
       const res = await generateAdviceAction(subject.id);
       if (res.error) toast.error(res.error);
-      else toast.success("Nouveau conseil prêt.");
+      else toast.success("Nouveau conseil prêt !");
     });
   }
 
@@ -43,7 +44,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
       {showPicker && subjects.length > 1 && (
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="insight-subject" className="text-sm text-muted-foreground">
-            Matière analysée
+            Matière analysée :
           </label>
           <NativeSelect
             id="insight-subject"
@@ -57,9 +58,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
               </option>
             ))}
           </NativeSelect>
-          <span className="text-sm text-muted-foreground">
-            <span className="font-semibold text-navy tabular-nums">{insights.activeStudents}</span> élève(s) actif(s)
-          </span>
+          <Badge variant="soft">{insights.activeStudents} élève(s) actif(s)</Badge>
         </div>
       )}
 
@@ -67,8 +66,8 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
         <div className="rounded-xl border border-dashed border-input bg-white px-6 py-12 text-center">
           <p className="font-semibold text-navy">Pas encore de données pour {subject.name}</p>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
-            Dès que vos élèves feront les devoirs, vous verrez ici leurs erreurs fréquentes, les élèves à aider et un conseil
-            pour le prochain cours.
+            Dès que vos élèves feront les devoirs, Pensa affichera ici leurs erreurs fréquentes, les élèves à aider et un
+            conseil de l&apos;IA.
           </p>
         </div>
       ) : (
@@ -81,7 +80,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
             </CardHeader>
             <CardContent>
               {insights.errors.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucune erreur répétée. Bravo à la classe.</p>
+                <p className="text-sm text-muted-foreground">Aucune erreur répétée. Bravo à la classe !</p>
               ) : (
                 <ol className="grid grid-cols-1 gap-4">
                   {insights.errors.slice(0, 5).map((e, i) => (
@@ -109,14 +108,14 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
             </CardContent>
           </Card>
 
-          {/* Conseil pour demain */}
+          {/* Conseil IA */}
           <Card className="border-navy bg-navy text-white">
             <CardHeader>
-              <CardTitle className="text-white">Conseil pour demain</CardTitle>
+              <CardTitle className="text-white">Conseil de l&apos;IA pour demain</CardTitle>
               <CardDescription className="text-blue-100/60">
                 {advice
                   ? `${advice.source === "ia" ? "Généré par l'IA" : "Généré sans IA (aucune clé API)"} · ${formatDate(advice.createdAt, true)}`
-                  : "Ce qu'il faut revoir, d'après les erreurs de la classe."}
+                  : "Pensa analyse les erreurs et vous dit quoi revoir."}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid flex-1 content-between gap-5">
@@ -170,7 +169,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
                     <li key={s.studentId} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
                       <Avatar name={s.username} className="size-8 bg-emerald-50 text-emerald-700" />
                       <span className="flex-1 truncate text-sm font-medium text-navy">{s.username}</span>
-                      <span className="text-sm font-semibold text-emerald-700 tabular-nums">{s.successRate} %</span>
+                      <Badge variant="success">{s.successRate} %</Badge>
                     </li>
                   ))}
                 </ul>

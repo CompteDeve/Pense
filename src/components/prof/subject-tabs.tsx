@@ -7,7 +7,7 @@ const TABS = [
   { value: "cours", label: "Cours" },
   { value: "devoirs", label: "Devoirs" },
   { value: "eleves", label: "Élèves" },
-  { value: "analyse", label: "Analyse" },
+  { value: "analyse", label: "Analyse IA" },
 ] as const;
 
 export function SubjectTabs({

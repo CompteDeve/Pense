@@ -28,7 +28,7 @@ export default async function StudentHome() {
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <PageHeader title={`Bonjour, ${student.username}`} description="Rejoignez une matière avec le code donné par votre professeur." />
+      <PageHeader title={`Salut, ${student.username}`} description="Rejoignez une matière avec le code donné par votre professeur." />
 
       <Card>
         <CardHeader>
@@ -45,9 +45,7 @@ export default async function StudentHome() {
           Mes matières <span className="font-normal text-muted-foreground">({subjects.length})</span>
         </h2>
         {subjects.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-input bg-white px-6 py-10 text-center text-sm text-muted-foreground">
-            Vous n&apos;avez encore rejoint aucune matière.
-          </div>
+          <p className="text-sm text-muted-foreground">Vous n&apos;avez encore rejoint aucune matière.</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {subjects.map((s) => (

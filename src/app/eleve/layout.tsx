@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogOutIcon } from "lucide-react";
 import { requireStudent } from "@/lib/auth/session";
 import { logoutAction } from "@/lib/actions/auth";
 import { Logo } from "@/components/brand/logo";
@@ -18,8 +19,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
             <Avatar name={user.username} className="size-8 bg-navy text-white" />
             <span className="hidden text-sm font-semibold text-navy sm:block">{user.username}</span>
             <form action={logoutAction}>
-              <Button variant="ghost" size="sm" className="text-muted-foreground">
-                Se déconnecter
+              <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Se déconnecter">
+                <LogOutIcon />
               </Button>
             </form>
           </div>
