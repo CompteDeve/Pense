@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { asc, eq, sql } from "drizzle-orm";
-import { BookOpenIcon, ConstructionIcon } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { requireStudent } from "@/lib/auth/session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { JoinForm } from "./join-form";
+import { PageHeader } from "@/components/prof/page-parts";
 
 export const metadata: Metadata = { title: "Mon espace" };
 
@@ -28,10 +28,7 @@ export default async function StudentHome() {
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-navy">Salut, {student.username} 👋</h1>
-        <p className="mt-1 text-muted-foreground">Rejoignez une matière avec le code donné par votre professeur.</p>
-      </div>
+      <PageHeader title={`Bonjour, ${student.username}`} description="Rejoignez une matière avec le code donné par votre professeur." />
 
       <Card>
         <CardHeader>
@@ -44,16 +41,18 @@ export default async function StudentHome() {
       </Card>
 
       <section className="grid grid-cols-1 gap-4">
-        <h2 className="text-lg font-bold text-navy">Mes matières ({subjects.length})</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-navy">
+          Mes matières <span className="font-normal text-muted-foreground">({subjects.length})</span>
+        </h2>
         {subjects.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Vous n&apos;avez encore rejoint aucune matière.</p>
+          <div className="rounded-xl border border-dashed border-input bg-white px-6 py-10 text-center text-sm text-muted-foreground">
+            Vous n&apos;avez encore rejoint aucune matière.
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {subjects.map((s) => (
-              <div key={s.id} className="flex items-center gap-4 rounded-2xl border border-border bg-white p-4">
-                <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: s.color }}>
-                  <BookOpenIcon className="size-5" />
-                </span>
+              <div key={s.id} className="relative flex items-center gap-4 overflow-hidden rounded-xl border border-border bg-white p-4 pl-5">
+                <span className="absolute inset-y-0 left-0 w-1" style={{ background: s.color }} aria-hidden />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-navy">
                     {s.name} <span className="font-normal text-muted-foreground">· {s.level}</span>
@@ -68,8 +67,7 @@ export default async function StudentHome() {
         )}
       </section>
 
-      <div className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-secondary/60 p-5 text-sm">
-        <ConstructionIcon className="mt-0.5 size-5 shrink-0 text-primary" />
+      <div className="rounded-xl border-l-2 border-primary bg-white p-5 text-sm">
         <p>
           <span className="font-semibold text-navy">L&apos;espace élève complet arrive bientôt :</span> lire les cours, faire les
           devoirs avec le tuteur à indices et voir ses progrès.

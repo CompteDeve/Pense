@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { LogOutIcon } from "lucide-react";
 import { requireStudent } from "@/lib/auth/session";
 import { logoutAction } from "@/lib/actions/auth";
 import { Logo } from "@/components/brand/logo";
@@ -10,17 +9,17 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const user = await requireStudent();
   return (
     <div className="min-h-dvh bg-muted">
-      <header className="sticky top-0 z-30 bg-navy">
+      <header className="sticky top-0 z-30 border-b border-border bg-white">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-5">
-          <Link href="/eleve">
-            <Logo light />
+          <Link href="/eleve" aria-label="Mon espace">
+            <Logo />
           </Link>
           <div className="flex items-center gap-3">
-            <Avatar name={user.username} className="bg-primary text-white" />
-            <span className="hidden text-sm font-semibold text-white sm:block">{user.username}</span>
+            <Avatar name={user.username} className="size-8 bg-navy text-white" />
+            <span className="hidden text-sm font-semibold text-navy sm:block">{user.username}</span>
             <form action={logoutAction}>
-              <Button variant="ghost" size="icon" className="text-blue-100 hover:bg-white/10 hover:text-white" aria-label="Se déconnecter">
-                <LogOutIcon />
+              <Button variant="ghost" size="sm" className="text-muted-foreground">
+                Se déconnecter
               </Button>
             </form>
           </div>

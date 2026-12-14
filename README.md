@@ -31,7 +31,6 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - **Tableau de bord** :
   - nombre de matières, d'élèves, de cours et de devoirs ;
   - chaque matière avec son code, ses élèves, ses cours, ses devoirs et son taux de réussite ;
-  - graphique par matière ;
   - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;
   - **élèves qui ont besoin d'aide** et **élèves autonomes** ;
   - **conseil de l'IA pour le prochain cours** (Claude). Sans clé API, Pensa donne un conseil simple calculé sans IA.
@@ -41,7 +40,7 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 | Partie | Outil |
 |---|---|
 | Front-end | Next.js 16 (App Router), React 19, TypeScript |
-| Design | Tailwind CSS 4, composants shadcn/ui (Radix), icônes Lucide, graphiques Recharts, police Inter |
+| Design | Tailwind CSS 4, composants shadcn/ui (Radix), icônes Lucide (seulement pour les actions), police Inter |
 | Back-end | Server Actions + routes API Next.js |
 | Base de données | PostgreSQL 16 + Drizzle ORM (migrations SQL dans `drizzle/`) |
 | Authentification | jose (JWT) + bcryptjs |

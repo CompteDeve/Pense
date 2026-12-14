@@ -11,8 +11,8 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const { role } = await searchParams;
   return (
     <>
-      <h1 className="text-3xl font-extrabold tracking-tight text-navy">Créer un compte</h1>
-      <p className="mt-2 text-muted-foreground">Gratuit et rapide. Choisissez d&apos;abord votre profil.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-navy">Créer un compte</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Gratuit et rapide. Choisissez d&apos;abord votre profil.</p>
       <SignupForm initialRole={role === "student" ? "student" : "teacher"} />
     </>
   );

@@ -14,7 +14,7 @@ export function VerifyCodeForm({ email }: { email: string }) {
   const codeError = state.fieldErrors?.code;
 
   return (
-    <div className="mt-8 grid gap-5">
+    <div className="mt-8 grid gap-4">
       {resend.message && <FormAlert tone="success">{resend.message}</FormAlert>}
       {resend.error && <FormAlert>{resend.error}</FormAlert>}
       {state.error && <FormAlert>{state.error}</FormAlert>}
@@ -30,7 +30,7 @@ export function VerifyCodeForm({ email }: { email: string }) {
             autoComplete="one-time-code"
             maxLength={6}
             placeholder="000000"
-            className="h-14 text-center text-2xl font-bold tracking-[0.6em]"
+            className="h-14 text-center font-mono text-2xl font-semibold tracking-[0.5em]"
             aria-invalid={!!(codeError || state.error)}
             autoFocus
           />

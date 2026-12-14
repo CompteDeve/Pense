@@ -9,8 +9,8 @@ export default async function VerifyCodePage({ searchParams }: { searchParams: P
   if (!email) redirect("/mot-de-passe-oublie");
   return (
     <>
-      <h1 className="text-3xl font-extrabold tracking-tight text-navy">Vérifiez vos e-mails</h1>
-      <p className="mt-2 text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight text-navy">Vérifiez vos e-mails</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
         Si un compte existe pour <strong className="text-navy">{email}</strong>, nous avons envoyé un code à 6 chiffres.
         Il est valable 15 minutes.
       </p>

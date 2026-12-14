@@ -31,9 +31,6 @@ export function ConfirmDelete({
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <span className="mb-2 inline-flex size-11 items-center justify-center rounded-xl bg-red-50 text-destructive">
-            <Trash2Icon className="size-5" />
-          </span>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>

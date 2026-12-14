@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { BookOpenIcon, PresentationIcon } from "lucide-react";
 import { signupAction } from "@/lib/actions/auth";
 import { FormAlert, FormField } from "@/components/form-field";
 import { PasswordInput } from "@/components/password-input";
@@ -12,8 +11,8 @@ import { cn } from "@/lib/utils";
 import type { FormState } from "@/lib/validation";
 
 const ROLES = [
-  { value: "teacher", label: "Professeur", text: "Je crée des matières et des devoirs", icon: PresentationIcon },
-  { value: "student", label: "Élève", text: "Je rejoins des matières avec un code", icon: BookOpenIcon },
+  { value: "teacher", label: "Professeur", text: "Je crée des matières et des devoirs" },
+  { value: "student", label: "Élève", text: "Je rejoins des matières avec un code" },
 ] as const;
 
 export function SignupForm({ initialRole }: { initialRole: "teacher" | "student" }) {
@@ -22,20 +21,20 @@ export function SignupForm({ initialRole }: { initialRole: "teacher" | "student"
   const fe = state.fieldErrors ?? {};
 
   return (
-    <form action={action} className="mt-8 grid gap-5" noValidate>
+    <form action={action} className="mt-8 grid gap-4" noValidate>
       {state.error && <FormAlert>{state.error}</FormAlert>}
 
       <fieldset className="grid grid-cols-1 gap-2">
-        <legend className="mb-2 text-sm font-medium">
+        <legend className="mb-1.5 text-sm font-medium">
           Je suis <span className="text-primary">*</span>
         </legend>
         <div className="grid grid-cols-2 gap-3">
-          {ROLES.map(({ value, label, text, icon: Icon }) => (
+          {ROLES.map(({ value, label, text }) => (
             <label
               key={value}
               className={cn(
-                "relative flex cursor-pointer flex-col gap-2 rounded-xl border-2 p-4 transition",
-                role === value ? "border-primary bg-secondary/60" : "border-border hover:border-primary/40",
+                "relative flex cursor-pointer flex-col gap-1 rounded-lg border p-3.5 transition has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-primary/15",
+                role === value ? "border-primary bg-secondary/50 ring-1 ring-primary" : "border-border hover:border-navy/25",
               )}
             >
               <input
@@ -46,15 +45,18 @@ export function SignupForm({ initialRole }: { initialRole: "teacher" | "student"
                 onChange={() => setRole(value)}
                 className="sr-only"
               />
-              <span
-                className={cn(
-                  "inline-flex size-9 items-center justify-center rounded-lg",
-                  role === value ? "bg-primary text-white" : "bg-secondary text-primary",
-                )}
-              >
-                <Icon className="size-4.5" />
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-navy">{label}</span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    "inline-flex size-4 items-center justify-center rounded-full border",
+                    role === value ? "border-primary" : "border-input",
+                  )}
+                >
+                  {role === value && <span className="size-2 rounded-full bg-primary" />}
+                </span>
               </span>
-              <span className="font-semibold text-navy">{label}</span>
               <span className="text-xs leading-snug text-muted-foreground">{text}</span>
             </label>
           ))}
@@ -75,7 +77,7 @@ export function SignupForm({ initialRole }: { initialRole: "teacher" | "student"
         <PasswordInput id="confirm" name="confirm" autoComplete="new-password" placeholder="••••••••" aria-invalid={!!fe.confirm} />
       </FormField>
 
-      <SubmitButton size="lg" className="mt-1 w-full" pendingText="Création du compte…">
+      <SubmitButton size="lg" className="mt-2 w-full" pendingText="Création du compte…">
         Créer mon compte {role === "teacher" ? "professeur" : "élève"}
       </SubmitButton>
       <p className="text-center text-sm text-muted-foreground">

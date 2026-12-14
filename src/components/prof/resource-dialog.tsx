@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileUpIcon, LinkIcon, Loader2Icon, PlusIcon, UploadCloudIcon, XIcon } from "lucide-react";
+import { Loader2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { addLinkResourceAction } from "@/lib/actions/content";
 import { FormAlert, FormField } from "@/components/form-field";
@@ -24,32 +24,32 @@ export function ResourceDialog({ subjectId, maxMb }: { subjectId: string; maxMb:
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <PlusIcon /> Ajouter un cours
-        </Button>
+        <Button>Ajouter un cours</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Ajouter un cours</DialogTitle>
           <DialogDescription>Déposez un fichier (PDF, Word, PowerPoint, vidéo…) ou ajoutez un lien.</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist">
           {(
             [
-              ["file", FileUpIcon, "Fichier"],
-              ["link", LinkIcon, "Lien"],
+              ["file", "Fichier"],
+              ["link", "Lien"],
             ] as const
-          ).map(([m, Icon, label]) => (
+          ).map(([m, label]) => (
             <button
               key={m}
               type="button"
+              role="tab"
+              aria-selected={mode === m}
               onClick={() => setMode(m)}
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition",
+                "inline-flex cursor-pointer items-center justify-center rounded-md py-1.5 text-sm font-medium transition",
                 mode === m ? "bg-white text-navy shadow-sm" : "text-muted-foreground hover:text-navy",
               )}
             >
-              <Icon className="size-4" /> {label}
+              {label}
             </button>
           ))}
         </div>
@@ -136,20 +136,19 @@ function FileForm({ subjectId, maxMb, onDone }: { subjectId: string; maxMb: numb
             pick(e.dataTransfer.files[0]);
           }}
           className={cn(
-            "flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition",
-            dragging ? "border-primary bg-secondary" : "border-border hover:border-primary/50 hover:bg-secondary/40",
+            "flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-dashed px-6 py-10 text-center transition",
+            dragging ? "border-primary bg-secondary" : "border-input hover:border-primary hover:bg-secondary/40",
           )}
         >
-          <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-secondary text-primary">
-            <UploadCloudIcon className="size-6" />
+          <span className="text-sm font-semibold text-navy">
+            Glissez un fichier ici ou <span className="text-primary underline underline-offset-4">parcourez</span>
           </span>
-          <span className="font-semibold text-navy">Glissez un fichier ici ou cliquez</span>
           <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP · max {maxMb} Mo</span>
         </button>
       ) : (
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted p-3">
-          <span className="inline-flex size-10 items-center justify-center rounded-lg bg-white text-primary">
-            <FileUpIcon className="size-5" />
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-muted p-3">
+          <span className="inline-flex h-10 w-9 items-center justify-center rounded-md bg-white font-mono text-[10px] font-semibold text-navy">
+            {(file.name.split(".").pop() ?? "").slice(0, 4).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-navy">{file.name}</p>
@@ -177,7 +176,7 @@ function FileForm({ subjectId, maxMb, onDone }: { subjectId: string; maxMb: numb
       )}
       <DialogFooter>
         <Button type="submit" disabled={progress !== null}>
-          {progress !== null ? <Loader2Icon className="animate-spin" /> : <UploadCloudIcon />}
+          {progress !== null && <Loader2Icon className="animate-spin" />}
           {progress !== null ? "Dépôt en cours…" : "Déposer le cours"}
         </Button>
       </DialogFooter>
@@ -211,7 +210,7 @@ function LinkForm({ subjectId, onDone }: { subjectId: string; onDone: () => void
       </FormField>
       <DialogFooter>
         <SubmitButton pendingText="Ajout…">
-          <LinkIcon /> Ajouter le lien
+          Ajouter le lien
         </SubmitButton>
       </DialogFooter>
     </form>

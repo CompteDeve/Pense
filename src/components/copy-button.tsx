@@ -47,9 +47,9 @@ export function CopyButton({
 
 export function SubjectCodeChip({ code, className }: { code: string; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-lg border border-dashed border-primary/40 bg-secondary/60 py-0.5 pr-0.5 pl-2.5 font-mono text-xs font-bold tracking-wider text-accent-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-0.5 rounded-md border border-border bg-muted py-0.5 pr-0.5 pl-2 font-mono text-xs font-semibold tracking-wider text-navy", className)}>
       {code}
-      <CopyButton value={code} variant="ghost" size="icon" className="size-7" toastText={`Code ${code} copié`} />
+      <CopyButton value={code} variant="ghost" size="icon" className="size-6 text-muted-foreground hover:text-navy [&_svg:not([class*='size-'])]:size-3.5" toastText={`Code ${code} copié`} />
     </span>
   );
 }

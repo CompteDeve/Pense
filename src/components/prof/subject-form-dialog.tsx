@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CheckIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { createSubjectAction, updateSubjectAction } from "@/lib/actions/subjects";
 import { FormAlert, FormField } from "@/components/form-field";
@@ -41,9 +40,7 @@ export function SubjectFormDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
-          <Button>
-            <PlusIcon /> Nouvelle matière
-          </Button>
+          <Button>Nouvelle matière</Button>
         )}
       </DialogTrigger>
       <DialogContent>
@@ -79,14 +76,13 @@ export function SubjectFormDialog({
                   type="button"
                   onClick={() => setColor(c)}
                   className={cn(
-                    "inline-flex size-9 cursor-pointer items-center justify-center rounded-full ring-offset-2 transition",
-                    color === c ? "ring-2 ring-navy" : "hover:scale-105",
+                    "inline-flex size-8 cursor-pointer items-center justify-center rounded-full ring-offset-2 transition",
+                    color === c ? "ring-2 ring-navy" : "hover:ring-2 hover:ring-border",
                   )}
                   style={{ background: c }}
                   aria-label={`Couleur ${c}`}
-                >
-                  {color === c && <CheckIcon className="size-4 text-white" />}
-                </button>
+                  aria-pressed={color === c}
+                />
               ))}
             </div>
           </fieldset>

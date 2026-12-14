@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { BarChart3Icon, ClipboardListIcon, FileTextIcon, UsersIcon } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = [
-  { value: "cours", label: "Cours", icon: FileTextIcon },
-  { value: "devoirs", label: "Devoirs", icon: ClipboardListIcon },
-  { value: "eleves", label: "Élèves", icon: UsersIcon },
-  { value: "analyse", label: "Analyse IA", icon: BarChart3Icon },
+  { value: "cours", label: "Cours" },
+  { value: "devoirs", label: "Devoirs" },
+  { value: "eleves", label: "Élèves" },
+  { value: "analyse", label: "Analyse" },
 ] as const;
 
 export function SubjectTabs({
@@ -27,11 +26,11 @@ export function SubjectTabs({
   return (
     <Tabs value={value} onValueChange={(v) => router.replace(`${pathname}?onglet=${v}`, { scroll: false })}>
       <TabsList>
-        {TABS.map(({ value: v, label, icon: Icon }) => (
+        {TABS.map(({ value: v, label }) => (
           <TabsTrigger key={v} value={v}>
-            <Icon /> {label}
+            {label}
             {v in counts && (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-accent-foreground tabular-nums">
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                 {counts[v as keyof typeof counts]}
               </span>
             )}

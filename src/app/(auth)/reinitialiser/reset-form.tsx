@@ -13,7 +13,7 @@ export function ResetForm() {
   const fe = state.fieldErrors ?? {};
 
   return (
-    <div className="mt-8 grid gap-5">
+    <div className="mt-8 grid gap-4">
       {state.error && (
         <FormAlert>
           {state.error}{" "}

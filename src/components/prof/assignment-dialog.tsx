@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { LockIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { createAssignmentAction } from "@/lib/actions/content";
 import { FormAlert, FormField } from "@/components/form-field";
@@ -32,9 +32,7 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <PlusIcon /> Nouveau devoir
-        </Button>
+        <Button>Nouveau devoir</Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
@@ -64,8 +62,7 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
               </NativeSelect>
             </FormField>
           </div>
-          <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-secondary/60 px-4 py-3 text-sm">
-            <LockIcon className="mt-0.5 size-4 shrink-0 text-primary" />
+          <div className="rounded-lg border-l-2 border-primary bg-secondary/60 px-4 py-3 text-sm">
             <p>
               <span className="font-semibold text-navy">Règle fixe :</span> l&apos;IA ne donne <strong>jamais</strong> la réponse.
               Elle donne seulement des indices, et l&apos;élève ne peut pas changer cette règle.
@@ -81,9 +78,9 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
             </div>
             {fe.exercises && <p className="text-xs font-medium text-destructive">{fe.exercises}</p>}
             {rows.map((key, i) => (
-              <div key={key} className="grid grid-cols-1 gap-2 rounded-xl border border-border p-3">
+              <div key={key} className="grid grid-cols-1 gap-2 rounded-lg border border-border p-3">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex size-6 items-center justify-center rounded-md bg-navy text-xs font-bold text-white">{i + 1}</span>
+                  <span className="text-xs font-medium text-muted-foreground">Exercice {i + 1}</span>
                   {rows.length > 1 && (
                     <Button type="button" variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-destructive" onClick={() => setRows((r) => r.filter((k) => k !== key))} aria-label="Supprimer l'exercice">
                       <Trash2Icon />
@@ -95,7 +92,7 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
               </div>
             ))}
             <Button type="button" variant="outline" onClick={() => setRows((r) => [...r, nextKey++])} disabled={rows.length >= 30}>
-              <PlusIcon /> Ajouter un exercice
+              Ajouter un exercice
             </Button>
           </div>
 

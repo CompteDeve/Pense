@@ -10,8 +10,8 @@ export default async function ResetPage() {
   if (!(await getValidReset())) redirect("/mot-de-passe-oublie");
   return (
     <>
-      <h1 className="text-3xl font-extrabold tracking-tight text-navy">Nouveau mot de passe</h1>
-      <p className="mt-2 text-muted-foreground">Code vérifié. Choisissez maintenant votre nouveau mot de passe.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-navy">Nouveau mot de passe</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Code vérifié. Choisissez maintenant votre nouveau mot de passe.</p>
       <ResetForm />
     </>
   );

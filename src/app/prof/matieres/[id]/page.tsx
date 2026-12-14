@@ -3,26 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { asc, desc, eq, sql } from "drizzle-orm";
-import {
-  ArrowLeftIcon,
-  CalendarIcon,
-  ClipboardListIcon,
-  ExternalLinkIcon,
-  FileArchiveIcon,
-  FileIcon,
-  FileImageIcon,
-  FileSpreadsheetIcon,
-  FileTextIcon,
-  FileVideoIcon,
-  LightbulbIcon,
-  LinkIcon,
-  MusicIcon,
-  PencilIcon,
-  PresentationIcon,
-  Trash2Icon,
-  UsersIcon,
-  UserMinusIcon,
-} from "lucide-react";
+import { ExternalLinkIcon, PencilIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { deleteSubjectAction, getOwnedSubject, removeStudentAction } from "@/lib/actions/subjects";
@@ -31,6 +12,7 @@ import { getSubjectSummaries } from "@/lib/stats";
 import { buildInsightSubjects } from "@/lib/teacher-data";
 import { MAX_UPLOAD_MB } from "@/lib/storage";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
+import { EmptyState, KpiStrip } from "@/components/prof/page-parts";
 import { ClassInsights } from "@/components/prof/class-insights";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectTabs } from "@/components/prof/subject-tabs";
@@ -53,18 +35,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: subject ? `${subject.name} — ${subject.level}` : "Matière" };
 }
 
-function resourceIcon(r: { kind: string; mimeType: string | null; fileName: string | null }) {
-  if (r.kind === "link") return LinkIcon;
+/** Petite étiquette de type de fichier (PDF, DOCX, MP4…), avec une couleur par famille. */
+function resourceType(r: { kind: string; mimeType: string | null; fileName: string | null }) {
+  if (r.kind === "link") return { tag: "LIEN", tone: "bg-sky-50 text-sky-700" };
   const m = r.mimeType ?? "";
   const ext = (r.fileName ?? "").split(".").pop()?.toLowerCase() ?? "";
-  if (m.startsWith("video/")) return FileVideoIcon;
-  if (m.startsWith("image/")) return FileImageIcon;
-  if (m.startsWith("audio/")) return MusicIcon;
-  if (["ppt", "pptx", "odp"].includes(ext)) return PresentationIcon;
-  if (["xls", "xlsx", "ods", "csv"].includes(ext)) return FileSpreadsheetIcon;
-  if (ext === "zip") return FileArchiveIcon;
-  if (["pdf", "doc", "docx", "odt", "txt", "md"].includes(ext)) return FileTextIcon;
-  return FileIcon;
+  const tag = (ext || "fich").slice(0, 4).toUpperCase();
+  if (ext === "pdf") return { tag, tone: "bg-red-50 text-red-700" };
+  if (["doc", "docx", "odt", "txt", "md"].includes(ext)) return { tag, tone: "bg-blue-50 text-blue-700" };
+  if (["ppt", "pptx", "odp"].includes(ext)) return { tag, tone: "bg-orange-50 text-orange-700" };
+  if (["xls", "xlsx", "ods", "csv"].includes(ext)) return { tag, tone: "bg-emerald-50 text-emerald-700" };
+  if (m.startsWith("video/") || m.startsWith("audio/")) return { tag, tone: "bg-violet-50 text-violet-700" };
+  return { tag, tone: "bg-muted text-muted-foreground" };
 }
 
 function resourceLabel(r: { kind: string; fileName: string | null; url: string | null }) {
@@ -138,16 +120,16 @@ export default async function SubjectPage({ params }: Params) {
         <ResourceDialog subjectId={subject.id} maxMb={MAX_UPLOAD_MB} />
       </div>
       {resources.length === 0 ? (
-        <EmptyState icon={FileTextIcon} title="Aucun cours pour l'instant" text="Déposez un PDF, un Word, une présentation, une vidéo ou ajoutez un lien." />
+        <EmptyState title="Aucun cours pour l'instant" text="Déposez un PDF, un Word, une présentation, une vidéo ou ajoutez un lien." />
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {resources.map((r) => {
-            const Icon = resourceIcon(r);
+            const type = resourceType(r);
             const href = r.kind === "link" ? r.url! : `/api/fichiers/${r.id}`;
             return (
-              <div key={r.id} className="group flex items-start gap-4 rounded-2xl border border-border bg-white p-4 transition hover:border-primary/30 hover:shadow-md hover:shadow-navy/5">
-                <span className={cn("inline-flex size-11 shrink-0 items-center justify-center rounded-xl", r.kind === "link" ? "bg-sky-50 text-sky-600" : "bg-secondary text-primary")}>
-                  <Icon className="size-5" />
+              <div key={r.id} className="flex items-start gap-4 rounded-xl border border-border bg-white p-4 transition hover:border-navy/20">
+                <span className={cn("inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-semibold tracking-wide", type.tone)}>
+                  {type.tag}
                 </span>
                 <div className="min-w-0 flex-1">
                   <a href={href} target="_blank" rel="noreferrer" className="block truncate font-semibold text-navy hover:text-primary">
@@ -155,9 +137,10 @@ export default async function SubjectPage({ params }: Params) {
                   </a>
                   {r.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{r.description}</p>}
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <Badge variant="soft">{resourceLabel(r)}</Badge>
+                    {r.kind === "link" && <span>{resourceLabel(r)}</span>}
                     {r.sizeBytes != null && <span>{formatBytes(r.sizeBytes)}</span>}
-                    <span>· {formatDate(r.createdAt)}</span>
+                    <span aria-hidden>·</span>
+                    <span>{formatDate(r.createdAt)}</span>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center">
@@ -189,7 +172,7 @@ export default async function SubjectPage({ params }: Params) {
         <AssignmentDialog subjectId={subject.id} />
       </div>
       {assignmentRows.length === 0 ? (
-        <EmptyState icon={ClipboardListIcon} title="Aucun devoir pour l'instant" text="Créez un devoir avec quelques exercices. Vous pourrez suivre les résultats de la classe." />
+        <EmptyState title="Aucun devoir pour l'instant" text="Créez un devoir avec quelques exercices. Vous pourrez suivre les résultats de la classe." />
       ) : (
         assignmentRows.map(({ assignment: a, studentsDone, total, correct }) => {
           const list = exercisesByAssignment.get(a.id) ?? [];
@@ -200,26 +183,21 @@ export default async function SubjectPage({ params }: Params) {
               <CardContent className="grid grid-cols-1 gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-navy text-white">
-                      <ClipboardListIcon className="size-5" />
-                    </span>
                     <div className="min-w-0">
-                      <p className="font-semibold text-navy">{a.title}</p>
+                      <h3 className="font-semibold text-navy">{a.title}</h3>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <Badge variant="soft">{list.length} exercice(s)</Badge>
-                        <Badge variant="outline">
-                          <LightbulbIcon /> {a.maxHints} indice(s) max
-                        </Badge>
+                        <Badge variant="outline">{a.maxHints} indice(s) max</Badge>
                         {a.dueAt && (
                           <Badge variant={late ? "warning" : "outline"}>
-                            <CalendarIcon /> {late ? "Terminé le" : "Pour le"} {formatDate(a.dueAt, true)}
+                            {late ? "Terminé le" : "Pour le"} {formatDate(a.dueAt, true)}
                           </Badge>
                         )}
                         <span>Publié le {formatDate(a.createdAt)}</span>
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-5">
                     <div className="text-right">
                       <p className="text-lg font-bold text-navy tabular-nums">
                         {studentsDone}/{students.length}
@@ -238,8 +216,8 @@ export default async function SubjectPage({ params }: Params) {
                     />
                   </div>
                 </div>
-                {a.instructions && <p className="rounded-xl bg-muted px-4 py-3 text-sm text-foreground/80">{a.instructions}</p>}
-                <details className="group rounded-xl border border-border">
+                {a.instructions && <p className="rounded-lg bg-muted px-4 py-3 text-sm text-foreground/80">{a.instructions}</p>}
+                <details className="group rounded-lg border border-border">
                   <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy">
                     Voir les exercices
                     <span className="text-xs text-muted-foreground group-open:hidden">Afficher</span>
@@ -248,7 +226,7 @@ export default async function SubjectPage({ params }: Params) {
                   <ol className="grid grid-cols-1 gap-2 border-t border-border px-4 py-3">
                     {list.map((e) => (
                       <li key={e.id} className="flex gap-3 text-sm">
-                        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-secondary text-xs font-bold text-primary">{e.position}</span>
+                        <span className="w-5 shrink-0 pt-px font-mono text-xs text-muted-foreground tabular-nums">{e.position}.</span>
                         <div>
                           <p className="whitespace-pre-line text-foreground">{e.statement}</p>
                           {e.expectedAnswer && <p className="mt-0.5 text-xs text-muted-foreground">Réponse attendue : {e.expectedAnswer}</p>}
@@ -270,14 +248,13 @@ export default async function SubjectPage({ params }: Params) {
     <div className="grid grid-cols-1 gap-4">
       {students.length === 0 ? (
         <EmptyState
-          icon={UsersIcon}
           title="Aucun élève inscrit"
           text={`Partagez le code ${subject.code} avec vos élèves : ils l'entrent dans leur espace pour rejoindre la matière.`}
           action={<CopyButton value={invite} label="Copier l'invitation" toastText="Invitation copiée" variant="default" size="default" />}
         />
       ) : (
-        <Card className="py-3">
-          <CardContent className="px-3">
+        <Card className="py-2">
+          <CardContent className="px-2">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -306,7 +283,7 @@ export default async function SubjectPage({ params }: Params) {
                     <TableRow key={s.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Avatar name={s.username} />
+                          <Avatar name={s.username} className="size-8" />
                           <div>
                             <p className="font-semibold text-navy">{s.username}</p>
                             <p className="text-xs text-muted-foreground">{s.email}</p>
@@ -347,61 +324,68 @@ export default async function SubjectPage({ params }: Params) {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <Link href="/prof/matieres" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-navy">
-        <ArrowLeftIcon className="size-4" /> Mes matières
-      </Link>
+      <nav aria-label="Fil d'Ariane" className="text-sm text-muted-foreground">
+        <Link href="/prof/matieres" className="hover:text-navy">
+          Mes matières
+        </Link>
+        <span className="mx-2" aria-hidden>/</span>
+        <span className="text-navy">{subject.name}</span>
+      </nav>
 
-      {/* Bannière */}
-      <div className="relative overflow-hidden rounded-3xl p-6 text-white sm:p-8" style={{ background: subject.color }}>
-        <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-black/25" />
-        <div className="absolute -right-10 -bottom-16 size-64 rounded-full bg-white/10 blur-2xl" />
-        <div className="relative flex flex-wrap items-start justify-between gap-6">
-          <div className="max-w-2xl">
-            <Badge className="bg-white/15 text-white">{subject.level}</Badge>
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{subject.name}</h1>
-            {subject.description && <p className="mt-2 text-white/85">{subject.description}</p>}
-            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/85">
-              <span><strong className="text-white">{summary.students}</strong> élèves</span>
-              <span><strong className="text-white">{summary.resources}</strong> cours</span>
-              <span><strong className="text-white">{summary.assignments}</strong> devoirs</span>
-              <span><strong className="text-white">{summary.exercises}</strong> exercices</span>
-              <span><strong className="text-white">{summary.successRate === null ? "—" : `${summary.successRate} %`}</strong> de réussite</span>
-            </div>
+      {/* En-tête de la matière */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="relative flex flex-col overflow-hidden rounded-xl border border-border bg-white p-6">
+          <span className="absolute inset-y-0 left-0 w-1" style={{ background: subject.color }} aria-hidden />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-[28px]">{subject.name}</h1>
+            <Badge variant="soft">{subject.level}</Badge>
           </div>
-
-          <div className="w-full rounded-2xl bg-white p-4 text-navy shadow-xl sm:w-auto sm:min-w-72">
-            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Code de la matière</p>
-            <div className="mt-1 flex items-center justify-between gap-3">
-              <p className="font-mono text-2xl font-extrabold tracking-widest">{subject.code}</p>
-              <CopyButton value={subject.code} toastText="Code copié" />
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">Ce code ne change jamais.</p>
-            <div className="mt-3 flex gap-2">
-              <CopyButton value={invite} label="Inviter" toastText="Invitation copiée" variant="default" className="flex-1" />
-              <SubjectFormDialog
-                subject={subject}
-                trigger={
-                  <Button variant="outline" size="sm" aria-label="Modifier la matière">
-                    <PencilIcon />
-                  </Button>
-                }
-              />
-              <ConfirmDelete
-                action={deleteSubjectAction}
-                fields={{ subjectId: subject.id }}
-                title="Supprimer cette matière ?"
-                description="Les cours, devoirs, résultats et inscriptions des élèves seront définitivement supprimés."
-                confirmLabel="Supprimer la matière"
-                trigger={
-                  <Button variant="outline" size="sm" className="hover:border-red-200 hover:bg-red-50 hover:text-destructive" aria-label="Supprimer la matière">
-                    <Trash2Icon />
-                  </Button>
-                }
-              />
-            </div>
+          {subject.description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{subject.description}</p>}
+          <div className="mt-auto flex flex-wrap gap-2 pt-5">
+            <SubjectFormDialog
+              subject={subject}
+              trigger={
+                <Button variant="outline" size="sm">
+                  <PencilIcon /> Modifier
+                </Button>
+              }
+            />
+            <ConfirmDelete
+              action={deleteSubjectAction}
+              fields={{ subjectId: subject.id }}
+              title="Supprimer cette matière ?"
+              description="Les cours, devoirs, résultats et inscriptions des élèves seront définitivement supprimés."
+              confirmLabel="Supprimer la matière"
+              trigger={
+                <Button variant="outline" size="sm" className="text-muted-foreground hover:border-red-200 hover:bg-red-50 hover:text-destructive">
+                  <Trash2Icon /> Supprimer
+                </Button>
+              }
+            />
           </div>
         </div>
+
+        <div className="rounded-xl border border-border bg-white p-5">
+          <p className="text-sm text-muted-foreground">Code de la matière</p>
+          <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2.5">
+            <p className="font-mono text-xl font-semibold tracking-[0.12em] text-navy">{subject.code}</p>
+            <CopyButton value={subject.code} toastText="Code copié" variant="ghost" />
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Ce code ne change jamais. Vos élèves l&apos;entrent pour rejoindre la matière.</p>
+          <CopyButton value={invite} label="Copier l'invitation" toastText="Invitation copiée" variant="default" size="default" className="mt-4 w-full" />
+        </div>
       </div>
+
+      <KpiStrip
+        className="xl:grid-cols-5"
+        items={[
+          { label: "Élèves", value: summary.students },
+          { label: "Cours", value: summary.resources },
+          { label: "Devoirs", value: summary.assignments },
+          { label: "Exercices", value: summary.exercises },
+          { label: "Réussite", value: summary.successRate === null ? "—" : `${summary.successRate} %` },
+        ]}
+      />
 
       <Suspense>
         <SubjectTabs
@@ -414,19 +398,6 @@ export default async function SubjectPage({ params }: Params) {
           }}
         />
       </Suspense>
-    </div>
-  );
-}
-
-function EmptyState({ icon: Icon, title, text, action }: { icon: typeof FileTextIcon; title: string; text: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-2xl border-2 border-dashed border-border bg-white px-6 py-14 text-center">
-      <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-secondary text-primary">
-        <Icon className="size-5" />
-      </span>
-      <p className="mt-4 font-semibold text-navy">{title}</p>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">{text}</p>
-      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

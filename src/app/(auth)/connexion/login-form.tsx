@@ -22,7 +22,7 @@ export function LoginForm({
   // Après l'inscription, l'e-mail est rempli et ne peut pas être modifié.
   const lockedEmail = signedUp && defaultIdentifier ? defaultIdentifier : undefined;
   return (
-    <form action={action} className="mt-8 grid gap-5" noValidate>
+    <form action={action} className="mt-8 grid gap-4" noValidate>
       {resetDone && !state.error && (
         <FormAlert tone="success">Mot de passe changé ! Vous pouvez vous connecter.</FormAlert>
       )}
@@ -76,7 +76,7 @@ export function LoginForm({
           autoFocus={!!lockedEmail}
         />
       </FormField>
-      <SubmitButton size="lg" className="mt-1 w-full" pendingText="Connexion…">
+      <SubmitButton size="lg" className="mt-2 w-full" pendingText="Connexion…">
         Se connecter
       </SubmitButton>
       <p className="text-center text-sm text-muted-foreground">

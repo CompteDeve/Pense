@@ -12,7 +12,7 @@ import type { FormState } from "@/lib/validation";
 export function ForgotForm() {
   const [state, action] = useActionState<FormState, FormData>(requestResetAction, {});
   return (
-    <form action={action} className="mt-8 grid gap-5" noValidate>
+    <form action={action} className="mt-8 grid gap-4" noValidate>
       {state.error && <FormAlert>{state.error}</FormAlert>}
       <FormField label="Adresse e-mail" htmlFor="email" required error={state.fieldErrors?.email}>
         <Input id="email" name="email" type="email" autoComplete="email" placeholder="nom@exemple.com" defaultValue={state.values?.email} autoFocus aria-invalid={!!state.fieldErrors?.email} />

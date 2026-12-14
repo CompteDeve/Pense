@@ -11,8 +11,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { reinitialise, inscrit, email } = await searchParams;
   return (
     <>
-      <h1 className="text-3xl font-extrabold tracking-tight text-navy">Bon retour 👋</h1>
-      <p className="mt-2 text-muted-foreground">Connectez-vous pour retrouver votre espace.</p>
+      <h1 className="text-2xl font-bold tracking-tight text-navy">Se connecter</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Connectez-vous pour retrouver votre espace.</p>
       <LoginForm resetDone={reinitialise === "1"} signedUp={inscrit === "1"} defaultIdentifier={email} />
     </>
   );

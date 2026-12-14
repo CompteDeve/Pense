@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.625rem;
   --background: #ffffff;
   --foreground: #0f1b3d;
   --card: #ffffff;
@@ -13,12 +13,12 @@
   --primary-foreground: #ffffff;
   --secondary: #eff6ff;
   --secondary-foreground: #0f1b3d;
-  --muted: #f6f8fc;
+  --muted: #f7f8fb;
   --muted-foreground: #64748b;
   --accent: #eff6ff;
   --accent-foreground: #1d4ed8;
   --destructive: #dc2626;
-  --border: #e5eaf2;
+  --border: #e6e9f0;
   --input: #dbe3ee;
   --ring: #93c5fd;
   --navy: #0f1b3d;
@@ -66,9 +66,14 @@
   }
 }
 
-.bg-grid {
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-  background-size: 40px 40px;
+::selection {
+  background: #dbeafe;
+  color: #0f1b3d;
+}
+
+/* Titres : chiffres alignés, texte équilibré */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }

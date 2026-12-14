@@ -15,8 +15,8 @@ export default async function ProfLayout({ children }: { children: React.ReactNo
     <div className="min-h-dvh bg-muted">
       <ProfSidebar user={user} subjects={subjects} />
       <ProfMobileBar user={user} subjects={subjects} />
-      <div className="min-w-0 lg:pl-68">
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+      <div className="min-w-0 lg:pl-64">
+        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">{children}</main>
       </div>
     </div>
   );

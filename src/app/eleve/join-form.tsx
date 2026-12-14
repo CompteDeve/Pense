@@ -25,7 +25,7 @@ export function JoinForm() {
           aria-invalid={!!state.fieldErrors?.code}
           autoComplete="off"
         />
-        <SubmitButton pendingText="Vérification…" className="h-11 sm:w-40">
+        <SubmitButton pendingText="Vérification…" className="h-10 sm:w-36">
           Rejoindre
         </SubmitButton>
       </div>
