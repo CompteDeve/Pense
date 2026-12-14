@@ -48,6 +48,7 @@ services:
       SMTP_PORT: "1025"
       MAIL_FROM: "Pensa <no-reply@pensa.local>"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
       MAX_UPLOAD_MB: "100"
       SEED_DEMO: ${SEED_DEMO:-true}
       TZ: Europe/Paris

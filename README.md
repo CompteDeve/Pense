@@ -35,6 +35,10 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
   - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;
   - **élèves qui ont besoin d'aide** et **élèves autonomes** ;
   - **conseil de l'IA pour le prochain cours** (Claude). Sans clé API, Pensa donne un conseil simple calculé sans IA.
+- **Assistant de cours (IA)** : le professeur discute avec l'IA, comme dans un chat, pour préparer son cours de A à Z (plan, explications, exemples, exercices, corrigés, évaluation). Il peut poser des questions et demander des changements. Les conversations sont sauvegardées.
+  - **Publier en PDF** : une réponse de l'IA devient un cours PDF propre, ajouté à la matière choisie et visible par les élèves.
+  - **Créer un devoir** : l'IA récupère les exercices et les réponses de la réponse ; le formulaire de devoir s'ouvre déjà rempli, le professeur relit puis publie.
+  - Cette partie a besoin de `ANTHROPIC_API_KEY`. Sans clé, la page explique comment l'activer.
 
 ## Technologies
 
@@ -75,7 +79,7 @@ echo "ANTHROPIC_API_KEY=votre-cle" >> .env
 echo "AUTH_SECRET=$(openssl rand -hex 32)" >> .env
 ```
 
-Sans clé IA, tout fonctionne : le conseil est alors généré sans IA.
+Sans clé IA, tout fonctionne : le conseil est alors généré sans IA. Seul l'assistant de cours a besoin de la clé.
 
 **3. Lancer l'application**
 
@@ -193,7 +197,8 @@ Voir `.env.example`. Les principales :
 | `DATABASE_URL` | Connexion PostgreSQL |
 | `AUTH_SECRET` | Secret des sessions (32 caractères minimum) — **à changer en production** |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Envoi des e-mails. Sans `SMTP_HOST`, le code s'affiche dans les logs du serveur |
-| `ANTHROPIC_API_KEY` | Clé de l'API Claude (facultatif) |
+| `ANTHROPIC_API_KEY` | Clé de l'API Claude (facultatif ; obligatoire pour l'assistant de cours) |
+| `ANTHROPIC_MODEL` | Modèle Claude utilisé (par défaut `claude-opus-5-5`) |
 | `UPLOAD_DIR`, `MAX_UPLOAD_MB` | Dossier et taille maximum des fichiers déposés |
 | `SEED_DEMO` | `true` pour créer les données de démo au démarrage du conteneur |
 | `COOKIE_SECURE` | `true` en production derrière HTTPS |
@@ -205,9 +210,9 @@ src/
 ├── app/
 │   ├── page.tsx                  → page d'accueil
 │   ├── (auth)/                   → connexion, inscription, mot de passe oublié, vérification du code, nouveau mot de passe
-│   ├── prof/                     → espace professeur (tableau de bord, matières, page d'une matière)
+│   ├── prof/                     → espace professeur (tableau de bord, matières, page d'une matière, assistant de cours)
 │   ├── eleve/                    → espace élève (rejoindre une matière)
-│   └── api/                      → dépôt et téléchargement de fichiers, état du serveur
+│   └── api/                      → dépôt et téléchargement de fichiers, chat de l'assistant, état du serveur
 ├── components/
 │   ├── ui/                       → composants shadcn/ui
 │   ├── prof/                     → composants de l'espace professeur
@@ -217,7 +222,10 @@ src/
     ├── actions/                  → actions serveur (comptes, matières, cours, devoirs, IA)
     ├── auth/                     → sessions et mots de passe
     ├── stats.ts                  → calculs du tableau de bord
-    └── ai.ts                     → conseil de l'IA
+    ├── ai.ts                     → conseil de l'IA
+    ├── assistant.ts              → assistant de cours (chat en direct, création de devoir)
+    └── pdf.ts                    → création des cours PDF
+assets/fonts/                     → police DejaVu (accents et symboles de maths dans les PDF)
 scripts/                          → migrations et données de démo
 drizzle/                          → migrations SQL
 ```

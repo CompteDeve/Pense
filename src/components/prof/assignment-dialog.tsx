@@ -15,15 +15,40 @@ import type { FormState } from "@/lib/validation";
 
 let nextKey = 1;
 
-export function AssignmentDialog({ subjectId }: { subjectId: string }) {
-  const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<number[]>([0]);
+type Row = { key: number; statement: string; expectedAnswer: string };
+export type AssignmentInitial = {
+  title: string;
+  instructions: string;
+  exercises: { statement: string; expectedAnswer: string }[];
+};
+
+const emptyRow = (): Row => ({ key: nextKey++, statement: "", expectedAnswer: "" });
+const rowsFrom = (initial?: AssignmentInitial): Row[] =>
+  initial?.exercises.length ? initial.exercises.map((e) => ({ key: nextKey++, ...e })) : [emptyRow()];
+
+type Props = {
+  subjectId: string;
+  /** Valeurs déjà remplies (par exemple préparées avec l'assistant IA). */
+  initial?: AssignmentInitial;
+  /** Contrôle externe de l'ouverture (sans bouton). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onPublished?: () => void;
+};
+
+export function AssignmentDialog({ subjectId, initial, open: openProp, onOpenChange, onPublished }: Props) {
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
+  const [rows, setRows] = useState<Row[]>(() => rowsFrom(initial));
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
     const result = await createAssignmentAction(prev, formData);
     if (result.ok) {
       toast.success(result.message ?? "Devoir publié.");
       setOpen(false);
-      setRows([nextKey++]);
+      setRows([emptyRow()]);
+      onPublished?.();
     }
     return result;
   }, {});
@@ -31,9 +56,11 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>Nouveau devoir</Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button>Nouveau devoir</Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Nouveau devoir</DialogTitle>
@@ -43,10 +70,10 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
           {state.error && <FormAlert>{state.error}</FormAlert>}
           <input type="hidden" name="subjectId" value={subjectId} />
           <FormField label="Titre du devoir" htmlFor="a-title" required error={fe.title}>
-            <Input id="a-title" name="title" placeholder="Équations du premier degré" defaultValue={state.values?.title} aria-invalid={!!fe.title} />
+            <Input id="a-title" name="title" placeholder="Équations du premier degré" defaultValue={state.values?.title ?? initial?.title} aria-invalid={!!fe.title} />
           </FormField>
           <FormField label="Consignes" htmlFor="a-instr" hint="Facultatif.">
-            <Textarea id="a-instr" name="instructions" rows={2} placeholder="Faites les exercices dans l'ordre. Prenez votre temps !" defaultValue={state.values?.instructions} />
+            <Textarea id="a-instr" name="instructions" rows={2} placeholder="Faites les exercices dans l'ordre. Prenez votre temps !" defaultValue={state.values?.instructions ?? initial?.instructions} />
           </FormField>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="À rendre pour le" htmlFor="a-due" error={fe.dueAt} hint="Facultatif.">
@@ -77,21 +104,21 @@ export function AssignmentDialog({ subjectId }: { subjectId: string }) {
               <span className="text-xs text-muted-foreground">{rows.length} exercice(s)</span>
             </div>
             {fe.exercises && <p className="text-xs font-medium text-destructive">{fe.exercises}</p>}
-            {rows.map((key, i) => (
+            {rows.map(({ key, statement, expectedAnswer }, i) => (
               <div key={key} className="grid grid-cols-1 gap-2 rounded-lg border border-border p-3">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex size-6 items-center justify-center rounded-md bg-muted font-mono text-xs font-semibold text-navy">{i + 1}</span>
                   {rows.length > 1 && (
-                    <Button type="button" variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-destructive" onClick={() => setRows((r) => r.filter((k) => k !== key))} aria-label="Supprimer l'exercice">
+                    <Button type="button" variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-destructive" onClick={() => setRows((r) => r.filter((row) => row.key !== key))} aria-label="Supprimer l'exercice">
                       <Trash2Icon />
                     </Button>
                   )}
                 </div>
-                <Textarea name="statement" rows={2} placeholder="Énoncé : Trouve x dans 2x + 5 = 13" className="min-h-16" />
-                <Input name="expectedAnswer" placeholder="Réponse attendue (visible seulement par vous et l'IA) : x = 4" />
+                <Textarea name="statement" rows={2} defaultValue={statement} placeholder="Énoncé : Trouve x dans 2x + 5 = 13" className="min-h-16" />
+                <Input name="expectedAnswer" defaultValue={expectedAnswer} placeholder="Réponse attendue (visible seulement par vous et l'IA) : x = 4" />
               </div>
             ))}
-            <Button type="button" variant="outline" onClick={() => setRows((r) => [...r, nextKey++])} disabled={rows.length >= 30}>
+            <Button type="button" variant="outline" onClick={() => setRows((r) => [...r, emptyRow()])} disabled={rows.length >= 30}>
               Ajouter un exercice
             </Button>
           </div>

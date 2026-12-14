@@ -17,6 +17,7 @@ type NavUser = { username: string; email: string };
 const NAV = [
   { href: "/prof", label: "Tableau de bord", exact: true },
   { href: "/prof/matieres", label: "Mes matières", exact: true },
+  { href: "/prof/assistant", label: "Assistant de cours", exact: false },
 ];
 
 function SidebarBody({ user, subjects, onNavigate }: { user: NavUser; subjects: NavSubject[]; onNavigate?: () => void }) {

@@ -14,6 +14,7 @@ import {
 
 export const roleEnum = pgEnum("role", ["teacher", "student"]);
 export const resourceKindEnum = pgEnum("resource_kind", ["file", "link"]);
+export const chatRoleEnum = pgEnum("chat_role", ["user", "assistant"]);
 
 export const users = pgTable(
   "users",
@@ -169,8 +170,40 @@ export const aiAdvice = pgTable(
   (t) => [index("ai_advice_subject_idx").on(t.subjectId)],
 );
 
+/** Conversations de préparation de cours entre le professeur et l'IA. */
+export const courseDrafts = pgTable(
+  "course_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    subjectId: uuid("subject_id").references(() => subjects.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("course_drafts_teacher_idx").on(t.teacherId)],
+);
+
+export const draftMessages = pgTable(
+  "draft_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    draftId: uuid("draft_id")
+      .notNull()
+      .references(() => courseDrafts.id, { onDelete: "cascade" }),
+    role: chatRoleEnum("role").notNull(),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("draft_messages_draft_idx").on(t.draftId, t.createdAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Subject = typeof subjects.$inferSelect;
 export type Resource = typeof resources.$inferSelect;
 export type Assignment = typeof assignments.$inferSelect;
 export type Exercise = typeof exercises.$inferSelect;
+export type CourseDraft = typeof courseDrafts.$inferSelect;
+export type DraftMessage = typeof draftMessages.$inferSelect;
