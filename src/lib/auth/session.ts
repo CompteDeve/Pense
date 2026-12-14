@@ -84,3 +84,44 @@ export async function requireStudent() {
   if (user.role !== "student") redirect(homeFor(user.role));
   return user;
 }
+
+/* ----------- Jeton temporaire « code vérifié » (mot de passe oublié) ----------- */
+
+const RESET_COOKIE = "pensa_reset";
+const RESET_MAX_AGE_SECONDS = 60 * 10; // 10 minutes pour choisir le nouveau mot de passe
+
+/** Posé seulement après la vérification du bon code reçu par e-mail. */
+export async function createResetToken(userId: string, resetId: string) {
+  const token = await new SignJWT({ rid: resetId, purpose: "reset" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime(`${RESET_MAX_AGE_SECONDS}s`)
+    .sign(secretKey());
+  const store = await cookies();
+  store.set(RESET_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.COOKIE_SECURE === "true",
+    path: "/",
+    maxAge: RESET_MAX_AGE_SECONDS,
+  });
+}
+
+export async function readResetToken(): Promise<{ userId: string; resetId: string } | null> {
+  const store = await cookies();
+  const token = store.get(RESET_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secretKey(), { algorithms: ["HS256"] });
+    if (payload.purpose !== "reset" || !payload.sub || typeof payload.rid !== "string") return null;
+    return { userId: payload.sub, resetId: payload.rid };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearResetToken() {
+  const store = await cookies();
+  store.delete(RESET_COOKIE);
+}

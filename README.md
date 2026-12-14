@@ -17,9 +17,9 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 ## Fonctionnalités
 
 **Comptes**
-- Inscription en choisissant **Professeur** ou **Élève** (nom d'utilisateur, e-mail, mot de passe).
+- Inscription en choisissant **Professeur** ou **Élève** (nom d'utilisateur, e-mail, mot de passe), puis connexion avec l'e-mail et le mot de passe.
 - Connexion avec l'e-mail **ou** le nom d'utilisateur.
-- **Mot de passe oublié** : un code à 6 chiffres est envoyé par e-mail (valable 15 min, 5 essais max), puis on choisit un nouveau mot de passe.
+- **Mot de passe oublié** en 3 pages : 1) on entre son e-mail, 2) on entre le code à 6 chiffres reçu (valable 15 min, 5 essais max ; si le code est faux, un message d'erreur s'affiche et le champ se vide), 3) si le code est correct, on choisit un nouveau mot de passe.
 - Sessions sécurisées (cookie `httpOnly` signé), mots de passe chiffrés avec bcrypt.
 - Chaque utilisateur est envoyé vers **son espace** ; un élève ne peut pas ouvrir l'espace professeur.
 
@@ -204,7 +204,7 @@ Voir `.env.example`. Les principales :
 src/
 ├── app/
 │   ├── page.tsx                  → page d'accueil
-│   ├── (auth)/                   → connexion, inscription, mot de passe oublié, nouveau mot de passe
+│   ├── (auth)/                   → connexion, inscription, mot de passe oublié, vérification du code, nouveau mot de passe
 │   ├── prof/                     → espace professeur (tableau de bord, matières, page d'une matière)
 │   ├── eleve/                    → espace élève (rejoindre une matière)
 │   └── api/                      → dépôt et téléchargement de fichiers, état du serveur

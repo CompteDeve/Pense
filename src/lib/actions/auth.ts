@@ -4,7 +4,13 @@ import { redirect } from "next/navigation";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
-import { createSession, destroySession, homeFor, type Role } from "@/lib/auth/session";
+import {
+  clearResetToken,
+  createResetToken,
+  createSession,
+  destroySession,
+  homeFor,
+} from "@/lib/auth/session";
 import {
   generateResetCode,
   hashPassword,
@@ -12,6 +18,7 @@ import {
   safeEqual,
   verifyPassword,
 } from "@/lib/auth/password";
+import { getValidReset } from "@/lib/auth/reset";
 import { sendResetCodeEmail } from "@/lib/mail";
 import { emailSchema, fieldErrorsFrom, passwordSchema, usernameSchema, type FormState } from "@/lib/validation";
 
@@ -50,18 +57,14 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   }
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
-  let user: { id: string; role: Role };
   try {
-    [user] = await db
-      .insert(schema.users)
-      .values({ username, email, role, passwordHash: await hashPassword(password) })
-      .returning({ id: schema.users.id, role: schema.users.role });
+    await db.insert(schema.users).values({ username, email, role, passwordHash: await hashPassword(password) });
   } catch {
     return { error: "Impossible de créer le compte. Réessayez.", values };
   }
 
-  await createSession(user);
-  redirect(homeFor(user.role));
+  // Le compte est créé : l'utilisateur se connecte ensuite avec son e-mail et son mot de passe.
+  redirect(`/connexion?inscrit=1&email=${encodeURIComponent(email)}`);
 }
 
 /* ------------------------------- Connexion ------------------------------- */
@@ -129,7 +132,7 @@ export async function requestResetAction(_prev: FormState, formData: FormData): 
     console.error("[pensa] envoi du code impossible", e);
     return { error: "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant.", values: { email: parsed.data } };
   }
-  redirect(`/reinitialiser?email=${encodeURIComponent(parsed.data)}`);
+  redirect(`/verifier-code?email=${encodeURIComponent(parsed.data)}`);
 }
 
 export async function resendCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -143,29 +146,24 @@ export async function resendCodeAction(_prev: FormState, formData: FormData): Pr
   return { ok: true, message: "Si un compte existe avec cette adresse, un nouveau code a été envoyé." };
 }
 
-const resetSchema = z
-  .object({
-    email: emailSchema,
-    code: z.string().trim().regex(/^\d{6}$/, "Le code contient 6 chiffres."),
-    password: passwordSchema,
-    confirm: z.string(),
-  })
-  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Les mots de passe ne sont pas identiques." });
+/** Étape 2 : vérifier le code reçu par e-mail. */
+const codeSchema = z.object({
+  email: emailSchema,
+  code: z.string().trim().regex(/^\d{6}$/, "Le code contient 6 chiffres."),
+});
 
-export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function verifyResetCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
-  const values = { email: raw.email ?? "", code: raw.code ?? "" };
-  const parsed = resetSchema.safeParse(raw);
-  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values };
-
-  const invalid: FormState = { fieldErrors: { code: "Code incorrect ou expiré." }, values };
+  const parsed = codeSchema.safeParse(raw);
+  // En cas d'erreur, le champ du code est vidé (pas de « values.code »).
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
 
   const [user] = await db
     .select({ id: schema.users.id })
     .from(schema.users)
     .where(sql`lower(${schema.users.email}) = ${parsed.data.email}`)
     .limit(1);
-  if (!user) return invalid;
+  if (!user) return { error: "Code incorrect. Vérifiez l'e-mail reçu et réessayez." };
 
   const [reset] = await db
     .select()
@@ -181,7 +179,7 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
     .limit(1);
 
   if (!reset || reset.attempts >= RESET_MAX_ATTEMPTS) {
-    return { ...invalid, fieldErrors: { code: "Code expiré ou trop d'essais. Demandez un nouveau code." } };
+    return { error: "Ce code a expiré ou il y a eu trop d'essais. Demandez un nouveau code." };
   }
 
   if (!safeEqual(reset.codeHash, hashResetCode(parsed.data.code, user.id))) {
@@ -191,18 +189,38 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
       .where(eq(schema.passwordResetCodes.id, reset.id));
     const left = RESET_MAX_ATTEMPTS - reset.attempts - 1;
     return {
-      ...invalid,
-      fieldErrors: { code: left > 0 ? `Code incorrect. Il vous reste ${left} essai(s).` : "Trop d'essais. Demandez un nouveau code." },
+      error:
+        left > 0
+          ? `Code incorrect. Il vous reste ${left} essai(s).`
+          : "Code incorrect. Trop d'essais : demandez un nouveau code.",
     };
   }
+
+  await createResetToken(user.id, reset.id);
+  redirect("/reinitialiser");
+}
+
+/** Étape 3 : choisir le nouveau mot de passe (seulement après un code correct). */
+const newPasswordSchema = z
+  .object({ password: passwordSchema, confirm: z.string() })
+  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Les mots de passe ne sont pas identiques." });
+
+export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await getValidReset();
+  if (!token) {
+    return { error: "Votre vérification a expiré. Recommencez avec « Mot de passe oublié »." };
+  }
+  const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
 
   await db.transaction(async (tx) => {
     await tx
       .update(schema.users)
       .set({ passwordHash: await hashPassword(parsed.data.password) })
-      .where(eq(schema.users.id, user.id));
-    await tx.delete(schema.passwordResetCodes).where(eq(schema.passwordResetCodes.userId, user.id));
+      .where(eq(schema.users.id, token.userId));
+    await tx.delete(schema.passwordResetCodes).where(eq(schema.passwordResetCodes.userId, token.userId));
   });
+  await clearResetToken();
 
   redirect("/connexion?reinitialise=1");
 }

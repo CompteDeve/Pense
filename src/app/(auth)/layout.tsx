@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CheckCircle2Icon } from "lucide-react";
-import { Logo, LogoMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -29,12 +29,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </ul>
         </div>
-        <div className="relative flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-blue-100/85">
-          <LogoMark className="size-10" />
-          <p>
-            « Tu as déplacé le +5 de l&apos;autre côté. <span className="font-semibold text-white">Que devient son signe ?</span> »
-          </p>
-        </div>
+        <div />
       </aside>
       <main className="flex flex-col bg-white">
         <div className="flex items-center justify-between p-5 lg:hidden">

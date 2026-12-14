@@ -8,7 +8,7 @@ import {
   ShieldCheckIcon,
   SparklesIcon,
 } from "lucide-react";
-import { Logo, LogoMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser, homeFor } from "@/lib/auth/session";
 
@@ -60,16 +60,6 @@ export default async function HomePage() {
               Pensa guide l&apos;élève avec des indices au lieu de donner la réponse, et montre au professeur ce que
               sa classe n&apos;a pas compris.
             </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Button asChild size="lg">
-                <Link href="/inscription?role=teacher">
-                  Je suis professeur <ArrowRightIcon />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white">
-                <Link href="/inscription?role=student">Je suis élève</Link>
-              </Button>
-            </div>
           </div>
 
           {/* Aperçu */}
@@ -80,13 +70,6 @@ export default async function HomePage() {
                 <p className="mt-1 text-lg font-semibold">Trouve x : 2x + 5 = 13</p>
                 <div className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
                   Yanis : 2x = 13 + 5, donc x = 9
-                </div>
-                <div className="mt-3 flex gap-3 rounded-xl bg-secondary px-4 py-3 text-sm">
-                  <LogoMark className="size-7 shrink-0" />
-                  <p>
-                    <span className="font-semibold">Indice 1 —</span> Tu as déplacé le +5 de l&apos;autre côté.
-                    Que devient son signe ?
-                  </p>
                 </div>
                 <div className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
                   Yanis : 2x = 13 − 5 = 8, donc x = 4 ✓
@@ -160,8 +143,7 @@ export default async function HomePage() {
       </section>
 
       <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted-foreground sm:flex-row">
-          <Logo className="scale-90" />
+        <div className="mx-auto max-w-6xl px-5 py-8 text-center text-sm text-muted-foreground">
           <p>© {new Date().getFullYear()} Pensa — Projet Ryze Hacks 2026</p>
         </div>
       </footer>
