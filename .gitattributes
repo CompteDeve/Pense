@@ -1,0 +1,7 @@
+# Garder les fins de ligne Linux (LF) même sur Windows :
+# sinon les scripts .sh ne marchent pas dans Docker.
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.ico binary
+*.pdf binary

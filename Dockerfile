@@ -36,11 +36,13 @@ COPY --from=builder --chown=nextjs:nodejs /app/node_modules/postgres ./node_modu
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/bcryptjs ./node_modules/bcryptjs
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
 
-RUN mkdir -p /app/uploads && chown nextjs:nodejs /app/uploads && chmod +x ./docker-entrypoint.sh
+# Enlève les fins de ligne Windows (CRLF) si le projet a été cloné sur Windows
+RUN sed -i 's/\r$//' ./docker-entrypoint.sh \
+  && mkdir -p /app/uploads && chown nextjs:nodejs /app/uploads && chmod +x ./docker-entrypoint.sh
 USER nextjs
 EXPOSE 3000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
 
-ENTRYPOINT ["./docker-entrypoint.sh"]
+ENTRYPOINT ["sh", "./docker-entrypoint.sh"]
