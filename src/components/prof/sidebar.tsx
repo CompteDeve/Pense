@@ -11,7 +11,6 @@ import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/s
 import { logoutAction } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
 
-type NavSubject = { id: string; name: string; level: string; color: string };
 type NavUser = { username: string; email: string };
 
 const NAV = [
@@ -21,7 +20,7 @@ const NAV = [
   { href: "/prof/assistant", label: "Assistant de cours", exact: false },
 ];
 
-function SidebarBody({ user, subjects, onNavigate }: { user: NavUser; subjects: NavSubject[]; onNavigate?: () => void }) {
+function SidebarBody({ user, onNavigate }: { user: NavUser; onNavigate?: () => void }) {
   const pathname = usePathname();
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href));
 
@@ -51,34 +50,7 @@ function SidebarBody({ user, subjects, onNavigate }: { user: NavUser; subjects: 
         ))}
       </nav>
 
-      <div className="mt-7 min-h-0 flex-1 overflow-y-auto px-3">
-        <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">Matières</p>
-        {subjects.length === 0 ? (
-          <p className="px-3 text-xs text-muted-foreground">Aucune matière pour l&apos;instant.</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-0.5">
-            {subjects.map((s) => {
-              const active = pathname.startsWith(`/prof/matieres/${s.id}`);
-              return (
-                <Link
-                  key={s.id}
-                  href={`/prof/matieres/${s.id}`}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors",
-                    active ? "bg-secondary font-semibold text-navy" : "text-foreground/80 hover:bg-muted hover:text-navy",
-                  )}
-                >
-                  <span className="size-2 shrink-0 rounded-[3px]" style={{ background: s.color }} aria-hidden />
-                  <span className="truncate">{s.name}</span>
-                  <span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{s.level}</span>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <div className="flex-1" />
 
       <div className="border-t border-border p-3">
         <DropdownMenu>
@@ -108,7 +80,7 @@ function SidebarBody({ user, subjects, onNavigate }: { user: NavUser; subjects: 
   );
 }
 
-export function ProfSidebar(props: { user: NavUser; subjects: NavSubject[] }) {
+export function ProfSidebar(props: { user: NavUser }) {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border lg:block">
       <SidebarBody {...props} />
@@ -116,7 +88,7 @@ export function ProfSidebar(props: { user: NavUser; subjects: NavSubject[] }) {
   );
 }
 
-export function ProfMobileBar(props: { user: NavUser; subjects: NavSubject[] }) {
+export function ProfMobileBar(props: { user: NavUser }) {
   return (
     <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-white px-4 lg:hidden">
       <Link href="/prof" aria-label="Tableau de bord">

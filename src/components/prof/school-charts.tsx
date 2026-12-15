@@ -21,7 +21,7 @@ export function ClassesPerLevelChart({ data }: { data: { short: string; label: s
             formatter={(v) => [`${v} classe(s)`, ""]}
             separator=""
           />
-          <Bar dataKey="classes" radius={[4, 4, 0, 0]} maxBarSize={44}>
+          <Bar dataKey="classes" isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={44}>
             {data.map((d) => (
               <Cell key={d.short} fill={d.color} />
             ))}
@@ -73,7 +73,7 @@ export function SubjectsPerClassChart({ data }: { data: { label: string; level: 
               formatter={(v) => [`${v} matière(s)`, ""]}
               separator=""
             />
-            <Bar dataKey="subjects" radius={[0, 4, 4, 0]} maxBarSize={20}>
+            <Bar dataKey="subjects" isAnimationActive={false} radius={[0, 4, 4, 0]} maxBarSize={20}>
               {data.map((d) => (
                 <Cell key={d.label} fill={d.color} />
               ))}
