@@ -9,18 +9,19 @@ import { getOwnedChapter, insertChapter } from "@/lib/chapters";
 import { removeStored } from "@/lib/storage";
 import { fieldErrorsFrom, type FormState } from "@/lib/validation";
 import { getOwnedSubject } from "./subjects";
+import { msg } from "@/lib/i18n/translate-core";
 
 /* -------------------------------- Chapitres ------------------------------- */
 
 const chapterSchema = z.object({
-  title: z.string().trim().min(2, "Le titre du chapitre est obligatoire.").max(120, "120 caractères maximum."),
-  description: z.string().trim().max(500, "500 caractères maximum.").optional(),
+  title: z.string().trim().min(2, msg("Le titre du chapitre est obligatoire.")).max(120, msg("120 caractères maximum.")),
+  description: z.string().trim().max(500, msg("500 caractères maximum.")).optional(),
 });
 
 export async function createChapterAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
   const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
-  if (!subject) return { error: "Matière introuvable." };
+  if (!subject) return { error: msg("Matière introuvable.") };
   const raw = { title: String(formData.get("title") ?? ""), description: String(formData.get("description") ?? "") };
   const parsed = chapterSchema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
@@ -28,13 +29,13 @@ export async function createChapterAction(_prev: FormState, formData: FormData):
   await insertChapter(subject.id, parsed.data.title, parsed.data.description);
   revalidatePath(`/prof/matieres/${subject.id}`);
   revalidatePath("/prof");
-  return { ok: true, message: "Chapitre créé." };
+  return { ok: true, message: msg("Chapitre créé.") };
 }
 
 export async function updateChapterAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
   const chapter = await getOwnedChapter(String(formData.get("chapterId") ?? ""), teacher.id);
-  if (!chapter) return { error: "Chapitre introuvable." };
+  if (!chapter) return { error: msg("Chapitre introuvable.") };
   const raw = { title: String(formData.get("title") ?? ""), description: String(formData.get("description") ?? "") };
   const parsed = chapterSchema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
@@ -45,7 +46,7 @@ export async function updateChapterAction(_prev: FormState, formData: FormData):
     .where(eq(schema.chapters.id, chapter.id));
   revalidatePath(`/prof/matieres/${chapter.subjectId}`);
   revalidatePath("/prof");
-  return { ok: true, message: "Chapitre modifié." };
+  return { ok: true, message: msg("Chapitre modifié.") };
 }
 
 export async function deleteChapterAction(formData: FormData) {
@@ -65,17 +66,17 @@ export async function deleteChapterAction(formData: FormData) {
 /* ------------------------------ Cours (liens) ----------------------------- */
 
 const linkSchema = z.object({
-  title: z.string().trim().min(2, "Le titre est obligatoire.").max(120),
+  title: z.string().trim().min(2, msg("Le titre est obligatoire.")).max(120),
   description: z.string().trim().max(500).optional(),
-  url: z.url({ message: "Lien invalide (ex. https://www.youtube.com/...)." }).refine((u) => /^https?:\/\//i.test(u), "Le lien doit commencer par http:// ou https://"),
+  url: z.url({ message: msg("Lien invalide (ex. https://www.youtube.com/...).") }).refine((u) => /^https?:\/\//i.test(u), "Le lien doit commencer par http:// ou https://"),
 });
 
 export async function addLinkResourceAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
   const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
-  if (!subject) return { error: "Matière introuvable." };
+  if (!subject) return { error: msg("Matière introuvable.") };
   const chapter = await getOwnedChapter(String(formData.get("chapterId") ?? ""), teacher.id, subject.id);
-  if (!chapter) return { error: "Chapitre introuvable." };
+  if (!chapter) return { error: msg("Chapitre introuvable.") };
 
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = linkSchema.safeParse(raw);
@@ -91,7 +92,7 @@ export async function addLinkResourceAction(_prev: FormState, formData: FormData
   });
   revalidatePath(`/prof/matieres/${subject.id}`);
   revalidatePath("/prof");
-  return { ok: true, message: "Lien ajouté." };
+  return { ok: true, message: msg("Lien ajouté.") };
 }
 
 export async function deleteResourceAction(formData: FormData) {
@@ -116,29 +117,29 @@ export async function deleteResourceAction(formData: FormData) {
 /* --------------------------------- Devoirs -------------------------------- */
 
 const assignmentSchema = z.object({
-  title: z.string().trim().min(2, "Le titre du devoir est obligatoire.").max(120),
+  title: z.string().trim().min(2, msg("Le titre du devoir est obligatoire.")).max(120),
   instructions: z.string().trim().max(2000).optional(),
   dueAt: z
     .string()
     .optional()
     .transform((v) => (v ? new Date(v) : null))
-    .refine((d) => d === null || !Number.isNaN(d.getTime()), "Date invalide."),
-  maxHints: z.coerce.number().int().min(1, "Au moins 1 indice.").max(5, "5 indices maximum."),
+    .refine((d) => d === null || !Number.isNaN(d.getTime()), msg("Date invalide.")),
+  maxHints: z.coerce.number().int().min(1, msg("Au moins 1 indice.")).max(5, msg("5 indices maximum.")),
   exercises: z
     .array(
       z.object({
-        statement: z.string().trim().min(1, "Chaque exercice doit avoir un énoncé.").max(2000),
+        statement: z.string().trim().min(1, msg("Chaque exercice doit avoir un énoncé.")).max(2000),
         expectedAnswer: z.string().trim().max(500).optional(),
       }),
     )
-    .min(1, "Ajoutez au moins un exercice.")
-    .max(30, "30 exercices maximum."),
+    .min(1, msg("Ajoutez au moins un exercice."))
+    .max(30, msg("30 exercices maximum.")),
 });
 
 export async function createAssignmentAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
   const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
-  if (!subject) return { error: "Matière introuvable." };
+  if (!subject) return { error: msg("Matière introuvable.") };
 
   const statements = formData.getAll("statement").map(String);
   const answers = formData.getAll("expectedAnswer").map(String);
@@ -184,7 +185,7 @@ export async function createAssignmentAction(_prev: FormState, formData: FormDat
 
   revalidatePath(`/prof/matieres/${subject.id}`);
   revalidatePath("/prof");
-  return { ok: true, message: "Devoir publié." };
+  return { ok: true, message: msg("Devoir publié.") };
 }
 
 export async function deleteAssignmentAction(formData: FormData) {

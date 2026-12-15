@@ -4,6 +4,7 @@ import { Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { SubmitButton } from "@/components/submit-button";
+import { useT } from "@/lib/i18n/client";
 
 export function ConfirmDelete({
   action,
@@ -11,7 +12,7 @@ export function ConfirmDelete({
   title,
   description,
   trigger,
-  confirmLabel = "Supprimer",
+  confirmLabel,
 }: {
   action: (formData: FormData) => Promise<void>;
   fields: Record<string, string>;
@@ -20,6 +21,7 @@ export function ConfirmDelete({
   trigger?: React.ReactNode;
   confirmLabel?: string;
 }) {
+  const t = useT();
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -41,11 +43,11 @@ export function ConfirmDelete({
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="outline">
-                Annuler
+                {t("Annuler")}
               </Button>
             </DialogClose>
-            <SubmitButton variant="destructive" pendingText="Suppression…">
-              {confirmLabel}
+            <SubmitButton variant="destructive" pendingText={t("Suppression…")}>
+              {confirmLabel ?? t("Supprimer")}
             </SubmitButton>
           </DialogFooter>
         </form>

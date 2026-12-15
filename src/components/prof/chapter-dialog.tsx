@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/validation";
+import { useT } from "@/lib/i18n/client";
 
 type ChapterValues = { id: string; title: string; description: string | null };
 
@@ -25,12 +26,13 @@ export function ChapterDialog({
   nextNumber?: number;
 }) {
   const editing = !!chapter;
+  const t = useT();
   const [open, setOpen] = useState(false);
   const serverAction = editing ? updateChapterAction : createChapterAction;
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
     const result = await serverAction(prev, formData);
     if (result.ok) {
-      toast.success(result.message ?? "Enregistré.");
+      toast.success(t(result.message ?? "Enregistré."));
       setOpen(false);
     }
     return result;
@@ -40,44 +42,44 @@ export function ChapterDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger ?? <Button>Nouveau chapitre</Button>}</DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button>{t("Nouveau chapitre")}</Button>}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{editing ? "Modifier le chapitre" : "Nouveau chapitre"}</DialogTitle>
+          <DialogTitle>{editing ? t("Modifier le chapitre") : t("Nouveau chapitre")}</DialogTitle>
           <DialogDescription>
-            {editing ? "Changez le titre ou la description du chapitre." : "Créez un chapitre, puis ajoutez-y vos cours (PDF, Word, vidéos, liens…)."}
+            {editing ? t("Changez le titre ou la description du chapitre.") : t("Créez un chapitre, puis ajoutez-y vos cours (PDF, Word, vidéos, liens…).")}
           </DialogDescription>
         </DialogHeader>
         <form action={action} className="grid grid-cols-1 gap-4" noValidate>
           {state.error && <FormAlert>{state.error}</FormAlert>}
           <input type="hidden" name="subjectId" value={subjectId} />
           {editing && <input type="hidden" name="chapterId" value={chapter.id} />}
-          <FormField label="Titre du chapitre" htmlFor="ch-title" required error={fe.title}>
+          <FormField label={t("Titre du chapitre")} htmlFor="ch-title" required error={fe.title}>
             <Input
               id="ch-title"
               name="title"
-              placeholder={nextNumber ? `Chapitre ${nextNumber} — Les équations` : "Les équations"}
+              placeholder={nextNumber ? t("Chapitre {n} — Les équations", { n: nextNumber }) : t("Les équations")}
               defaultValue={v.title ?? chapter?.title}
               maxLength={120}
               aria-invalid={!!fe.title}
               autoFocus
             />
           </FormField>
-          <FormField label="Description" htmlFor="ch-desc" hint="Facultatif." error={fe.description}>
+          <FormField label={t("Description")} htmlFor="ch-desc" hint={t("Facultatif.")} error={fe.description}>
             <Textarea
               id="ch-desc"
               name="description"
               rows={3}
               maxLength={500}
-              placeholder="Ce que les élèves vont apprendre dans ce chapitre."
+              placeholder={t("Ce que les élèves vont apprendre dans ce chapitre.")}
               defaultValue={v.description ?? chapter?.description ?? ""}
             />
           </FormField>
           <DialogFooter className="mt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Annuler
+              {t("Annuler")}
             </Button>
-            <SubmitButton pendingText="Enregistrement…">{editing ? "Enregistrer" : "Créer le chapitre"}</SubmitButton>
+            <SubmitButton pendingText={t("Enregistrement…")}>{editing ? t("Enregistrer") : t("Créer le chapitre")}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>

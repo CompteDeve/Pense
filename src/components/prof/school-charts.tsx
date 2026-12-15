@@ -1,14 +1,16 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useT } from "@/lib/i18n/client";
 
 const TOOLTIP_STYLE = { borderRadius: 8, border: "1px solid #E6E9F0", boxShadow: "0 8px 24px -12px rgba(15,27,61,.2)", fontSize: 13 };
 const AXIS_TICK = { fill: "#64748B", fontSize: 12 };
 
 /** Barres verticales : nombre de classes dans chaque niveau. */
 export function ClassesPerLevelChart({ data }: { data: { short: string; label: string; color: string; classes: number }[] }) {
+  const t = useT();
   return (
-    <div className="h-60 w-full">
+    <div className="h-60 w-full" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="#E6E9F0" strokeDasharray="3 3" />
@@ -18,7 +20,7 @@ export function ClassesPerLevelChart({ data }: { data: { short: string; label: s
             cursor={{ fill: "#F7F8FB" }}
             contentStyle={TOOLTIP_STYLE}
             labelFormatter={(_, p) => (p?.[0]?.payload as { label?: string } | undefined)?.label ?? ""}
-            formatter={(v) => [`${v} classe(s)`, ""]}
+            formatter={(v) => [t("{n} classe(s)", { n: String(v) }), ""]}
             separator=""
           />
           <Bar dataKey="classes" isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={44}>
@@ -47,8 +49,9 @@ function ClassTick({ x, y, payload }: { x?: number | string; y?: number | string
 /** Barres horizontales : nombre de matières dans chaque classe (les noms restent lisibles). */
 export function SubjectsPerClassChart({ data }: { data: { label: string; level: string; color: string; subjects: number }[] }) {
   const height = Math.max(120, data.length * 40 + 30);
+  const t = useT();
   return (
-    <div className="max-h-80 w-full overflow-y-auto">
+    <div className="max-h-80 w-full overflow-y-auto" dir="ltr">
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }} barCategoryGap="28%">
@@ -70,7 +73,7 @@ export function SubjectsPerClassChart({ data }: { data: { label: string; level: 
                 const level = (p?.[0]?.payload as { level?: string } | undefined)?.level;
                 return level ? `${label} · ${level}` : String(label);
               }}
-              formatter={(v) => [`${v} matière(s)`, ""]}
+              formatter={(v) => [t("{n} matière(s)", { n: String(v) }), ""]}
               separator=""
             />
             <Bar dataKey="subjects" isAnimationActive={false} radius={[0, 4, 4, 0]} maxBarSize={20}>

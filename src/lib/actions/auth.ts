@@ -21,6 +21,8 @@ import {
 import { getValidReset } from "@/lib/auth/reset";
 import { sendResetCodeEmail } from "@/lib/mail";
 import { emailSchema, fieldErrorsFrom, passwordSchema, usernameSchema, type FormState } from "@/lib/validation";
+import { msg } from "@/lib/i18n/translate-core";
+import { getI18n, getT } from "@/lib/i18n/server";
 
 const RESET_CODE_TTL_MIN = 15;
 const RESET_MAX_ATTEMPTS = 5;
@@ -29,13 +31,13 @@ const RESET_MAX_ATTEMPTS = 5;
 
 const signupSchema = z
   .object({
-    role: z.enum(["teacher", "student"], { message: "Choisissez : professeur ou élève." }),
+    role: z.enum(["teacher", "student"], { message: msg("Choisissez : professeur ou élève.") }),
     username: usernameSchema,
     email: emailSchema,
     password: passwordSchema,
     confirm: z.string(),
   })
-  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Les mots de passe ne sont pas identiques." });
+  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: msg("Les mots de passe ne sont pas identiques.") });
 
 export async function signupAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
@@ -52,15 +54,15 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
 
   const fieldErrors: Record<string, string> = {};
   for (const u of existing) {
-    if (u.email.toLowerCase() === email) fieldErrors.email = "Cette adresse e-mail est déjà utilisée.";
-    if (u.username.toLowerCase() === username.toLowerCase()) fieldErrors.username = "Ce nom d'utilisateur est déjà pris.";
+    if (u.email.toLowerCase() === email) fieldErrors.email = msg("Cette adresse e-mail est déjà utilisée.");
+    if (u.username.toLowerCase() === username.toLowerCase()) fieldErrors.username = msg("Ce nom d'utilisateur est déjà pris.");
   }
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
   try {
     await db.insert(schema.users).values({ username, email, role, passwordHash: await hashPassword(password) });
   } catch {
-    return { error: "Impossible de créer le compte. Réessayez.", values };
+    return { error: msg("Impossible de créer le compte. Réessayez."), values };
   }
 
   // Le compte est créé : l'utilisateur se connecte ensuite avec son e-mail et son mot de passe.
@@ -70,8 +72,8 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
 /* ------------------------------- Connexion ------------------------------- */
 
 const loginSchema = z.object({
-  identifier: z.string().trim().min(1, "Entrez votre e-mail ou votre nom d'utilisateur."),
-  password: z.string().min(1, "Entrez votre mot de passe."),
+  identifier: z.string().trim().min(1, msg("Entrez votre e-mail ou votre nom d'utilisateur.")),
+  password: z.string().min(1, msg("Entrez votre mot de passe.")),
 });
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -88,7 +90,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
     .limit(1);
 
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
-    return { error: "Identifiant ou mot de passe incorrect.", values };
+    return { error: msg("Identifiant ou mot de passe incorrect."), values };
   }
 
   await createSession({ id: user.id, role: user.role });
@@ -118,7 +120,8 @@ async function issueResetCode(email: string) {
     codeHash: hashResetCode(code, user.id),
     expiresAt: new Date(Date.now() + RESET_CODE_TTL_MIN * 60_000),
   });
-  await sendResetCodeEmail(user.email, user.username, code);
+  const { t, locale } = await getI18n();
+  await sendResetCodeEmail(user.email, user.username, code, t, locale);
 }
 
 export async function requestResetAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -130,26 +133,26 @@ export async function requestResetAction(_prev: FormState, formData: FormData): 
     await issueResetCode(parsed.data);
   } catch (e) {
     console.error("[pensa] envoi du code impossible", e);
-    return { error: "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant.", values: { email: parsed.data } };
+    return { error: msg("L'e-mail n'a pas pu être envoyé. Réessayez dans un instant."), values: { email: parsed.data } };
   }
   redirect(`/verifier-code?email=${encodeURIComponent(parsed.data)}`);
 }
 
 export async function resendCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = emailSchema.safeParse(formData.get("email"));
-  if (!parsed.success) return { error: "Adresse e-mail invalide." };
+  if (!parsed.success) return { error: msg("Adresse e-mail invalide.") };
   try {
     await issueResetCode(parsed.data);
   } catch {
-    return { error: "L'e-mail n'a pas pu être envoyé." };
+    return { error: msg("L'e-mail n'a pas pu être envoyé.") };
   }
-  return { ok: true, message: "Si un compte existe avec cette adresse, un nouveau code a été envoyé." };
+  return { ok: true, message: msg("Si un compte existe avec cette adresse, un nouveau code a été envoyé.") };
 }
 
 /** Étape 2 : vérifier le code reçu par e-mail. */
 const codeSchema = z.object({
   email: emailSchema,
-  code: z.string().trim().regex(/^\d{6}$/, "Le code contient 6 chiffres."),
+  code: z.string().trim().regex(/^\d{6}$/, msg("Le code contient 6 chiffres.")),
 });
 
 export async function verifyResetCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -163,7 +166,7 @@ export async function verifyResetCodeAction(_prev: FormState, formData: FormData
     .from(schema.users)
     .where(sql`lower(${schema.users.email}) = ${parsed.data.email}`)
     .limit(1);
-  if (!user) return { error: "Code incorrect. Vérifiez l'e-mail reçu et réessayez." };
+  if (!user) return { error: msg("Code incorrect. Vérifiez l'e-mail reçu et réessayez.") };
 
   const [reset] = await db
     .select()
@@ -179,7 +182,7 @@ export async function verifyResetCodeAction(_prev: FormState, formData: FormData
     .limit(1);
 
   if (!reset || reset.attempts >= RESET_MAX_ATTEMPTS) {
-    return { error: "Ce code a expiré ou il y a eu trop d'essais. Demandez un nouveau code." };
+    return { error: msg("Ce code a expiré ou il y a eu trop d'essais. Demandez un nouveau code.") };
   }
 
   if (!safeEqual(reset.codeHash, hashResetCode(parsed.data.code, user.id))) {
@@ -191,8 +194,8 @@ export async function verifyResetCodeAction(_prev: FormState, formData: FormData
     return {
       error:
         left > 0
-          ? `Code incorrect. Il vous reste ${left} essai(s).`
-          : "Code incorrect. Trop d'essais : demandez un nouveau code.",
+          ? (await getT())("Code incorrect. Il vous reste {n} essai(s).", { n: left })
+          : msg("Code incorrect. Trop d'essais : demandez un nouveau code."),
     };
   }
 
@@ -203,12 +206,12 @@ export async function verifyResetCodeAction(_prev: FormState, formData: FormData
 /** Étape 3 : choisir le nouveau mot de passe (seulement après un code correct). */
 const newPasswordSchema = z
   .object({ password: passwordSchema, confirm: z.string() })
-  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Les mots de passe ne sont pas identiques." });
+  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: msg("Les mots de passe ne sont pas identiques.") });
 
 export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const token = await getValidReset();
   if (!token) {
-    return { error: "Votre vérification a expiré. Recommencez avec « Mot de passe oublié »." };
+    return { error: msg("Votre vérification a expiré. Recommencez avec « Mot de passe oublié ».") };
   }
   const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };

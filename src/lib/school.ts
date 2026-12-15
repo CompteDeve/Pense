@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
-import { LEVEL_KINDS, LEVELS, classLabel, type LevelKind } from "@/lib/levels";
+import { LEVEL_KINDS, LEVEL_SHORT, LEVELS, classLabel, translateClassText, type LevelKind } from "@/lib/levels";
+import { getT } from "@/lib/i18n/server";
 
 export type ClassInfo = {
   id: string;
@@ -10,6 +11,7 @@ export type ClassInfo = {
   levelKind: LevelKind;
   name: string;
   section: string | null;
+  /** Nom traduit de la classe, ex. « 3ème année collège B ». */
   label: string;
   createdAt: Date;
   subjects: number;
@@ -19,8 +21,9 @@ export type ClassInfo = {
 export type LevelInfo = {
   id: string;
   kind: LevelKind;
+  /** Nom traduit du niveau, ex. « Niveau Collège ». */
   label: string;
-  arabic: string;
+  short: string;
   color: string;
   createdAt: Date;
   classes: ClassInfo[];
@@ -30,6 +33,7 @@ export type LevelInfo = {
 
 /** Niveaux du professeur (dans l'ordre Primaire → Universitaire), avec leurs classes et quelques chiffres. */
 export async function getTeacherLevels(teacherId: string): Promise<LevelInfo[]> {
+  const t = await getT();
   const [levelRows, classRows] = await Promise.all([
     db.select().from(schema.levels).where(eq(schema.levels.teacherId, teacherId)),
     db
@@ -58,13 +62,13 @@ export async function getTeacherLevels(teacherId: string): Promise<LevelInfo[]> 
       };
       const classes = classRows
         .filter((c) => c.levelId === l.id)
-        .map((c) => ({ ...c, levelKind: kindOf.get(c.levelId)!, label: classLabel(c) }))
-        .sort((a, b) => order(a.name) - order(b.name) || a.label.localeCompare(b.label, "fr"));
+        .map((c) => ({ ...c, levelKind: kindOf.get(c.levelId)!, label: translateClassText(classLabel(c), t) }))
+        .sort((a, b) => order(a.name) - order(b.name) || a.label.localeCompare(b.label));
       return {
         id: l.id,
         kind: l.kind,
-        label: LEVELS[l.kind].label,
-        arabic: LEVELS[l.kind].arabic,
+        label: t(LEVELS[l.kind].label),
+        short: t(LEVEL_SHORT[l.kind]),
         color: LEVELS[l.kind].color,
         createdAt: l.createdAt,
         classes,

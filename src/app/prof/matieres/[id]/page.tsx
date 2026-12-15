@@ -28,6 +28,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getI18n, getT } from "@/lib/i18n/server";
+import { translateClassText } from "@/lib/levels";
+import type { TFunction } from "@/lib/i18n/translate-core";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -35,12 +38,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const teacher = await requireTeacher();
   const subject = await getOwnedSubject(id, teacher.id);
-  return { title: subject ? `${subject.name} — ${subject.level}` : "Matière" };
+  const t = await getT();
+  return { title: subject ? `${subject.name} — ${translateClassText(subject.level, t)}` : t("Matière") };
 }
 
 /** Petite étiquette de type de fichier (PDF, DOCX, MP4…), avec une couleur par famille. */
-function resourceType(r: { kind: string; mimeType: string | null; fileName: string | null }) {
-  if (r.kind === "link") return { tag: "LIEN", tone: "bg-sky-50 text-sky-700" };
+function resourceType(r: { kind: string; mimeType: string | null; fileName: string | null }, t: TFunction) {
+  if (r.kind === "link") return { tag: t("LIEN"), tone: "bg-sky-50 text-sky-700" };
   const m = r.mimeType ?? "";
   const ext = (r.fileName ?? "").split(".").pop()?.toLowerCase() ?? "";
   const tag = (ext || "fich").slice(0, 4).toUpperCase();
@@ -52,22 +56,25 @@ function resourceType(r: { kind: string; mimeType: string | null; fileName: stri
   return { tag, tone: "bg-muted text-muted-foreground" };
 }
 
-function resourceLabel(r: { kind: string; fileName: string | null; url: string | null }) {
+function resourceLabel(r: { kind: string; fileName: string | null; url: string | null }, t: TFunction) {
   if (r.kind === "link") {
     try {
       return new URL(r.url!).hostname.replace(/^www\./, "");
     } catch {
-      return "Lien";
+      return t("Lien");
     }
   }
-  return (r.fileName ?? "").split(".").pop()?.toUpperCase() ?? "Fichier";
+  return (r.fileName ?? "").split(".").pop()?.toUpperCase() ?? t("Fichier");
 }
 
 export default async function SubjectPage({ params }: Params) {
   const { id } = await params;
   const teacher = await requireTeacher();
-  const subject = await getOwnedSubject(id, teacher.id);
-  if (!subject) notFound();
+  const ownedSubject = await getOwnedSubject(id, teacher.id);
+  if (!ownedSubject) notFound();
+  const { t, intl } = await getI18n();
+  // Classe affichée dans la langue choisie
+  const subject = { ...ownedSubject, level: translateClassText(ownedSubject.level, t) };
 
   const [summary] = (await getSubjectSummaries(teacher.id)).filter((s) => s.id === subject.id);
 
@@ -115,7 +122,7 @@ export default async function SubjectPage({ params }: Params) {
     exercisesByAssignment.set(exercise.assignmentId, list);
   }
 
-  const invite = `Rejoins ma matière « ${subject.name} » (${subject.level}) sur Pensa avec le code : ${subject.code}`;
+  const invite = t("Rejoins ma matière « {name} » ({level}) sur Pensa avec le code : {code}", { name: subject.name, level: subject.level, code: subject.code });
 
   /* ---------------------------- Onglet Chapitres ---------------------------- */
   const resourcesByChapter = new Map<string, typeof resources>();
@@ -128,13 +135,13 @@ export default async function SubjectPage({ params }: Params) {
   const chapitresPanel = (
     <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Organisez la matière en chapitres. Chaque chapitre contient ses cours, visibles par les élèves.</p>
+        <p className="text-sm text-muted-foreground">{t("Organisez la matière en chapitres. Chaque chapitre contient ses cours, visibles par les élèves.")}</p>
         <ChapterDialog subjectId={subject.id} nextNumber={chapters.length + 1} />
       </div>
       {chapters.length === 0 ? (
         <EmptyState
-          title="Aucun chapitre pour l'instant"
-          text="Créez un premier chapitre, puis ajoutez-y vos cours : PDF, Word, présentations, vidéos ou liens."
+          title={t("Aucun chapitre pour l'instant")}
+          text={t("Créez un premier chapitre, puis ajoutez-y vos cours : PDF, Word, présentations, vidéos ou liens.")}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4">
@@ -143,7 +150,7 @@ export default async function SubjectPage({ params }: Params) {
               const list = resourcesByChapter.get(c.id) ?? [];
               return (
                 <section key={c.id} className="rounded-xl border border-border bg-white" aria-labelledby={`ch-${c.id}`}>
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
                     <div className="flex min-w-0 items-start gap-3">
                       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold text-navy tabular-nums">
                         {index + 1}
@@ -153,7 +160,7 @@ export default async function SubjectPage({ params }: Params) {
                           {c.title}
                         </h3>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          {list.length} cours{c.description ? ` · ${c.description}` : ""}
+                          {t("{n} cours", { n: list.length })}{c.description ? ` · ${c.description}` : ""}
                         </p>
                       </div>
                     </div>
@@ -165,7 +172,7 @@ export default async function SubjectPage({ params }: Params) {
                         maxMb={MAX_UPLOAD_MB}
                         trigger={
                           <Button size="sm" variant="outline">
-                            Ajouter un cours
+                            {t("Ajouter un cours")}
                           </Button>
                         }
                       />
@@ -173,7 +180,7 @@ export default async function SubjectPage({ params }: Params) {
                         subjectId={subject.id}
                         chapter={c}
                         trigger={
-                          <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Modifier le chapitre">
+                          <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={t("Modifier le chapitre")}>
                             <PencilIcon />
                           </Button>
                         }
@@ -181,21 +188,21 @@ export default async function SubjectPage({ params }: Params) {
                       <ConfirmDelete
                         action={deleteChapterAction}
                         fields={{ chapterId: c.id }}
-                        title="Supprimer ce chapitre ?"
-                        description={`« ${c.title} » et ses ${list.length} cours seront supprimés pour tous les élèves.`}
+                        title={t("Supprimer ce chapitre ?")}
+                        description={t("« {title} » et ses {n} cours seront supprimés pour tous les élèves.", { title: c.title, n: list.length })}
                       />
                     </div>
                   </div>
                   {list.length === 0 ? (
-                    <p className="px-5 py-6 text-center text-sm text-muted-foreground">Aucun cours dans ce chapitre. Ajoutez un fichier ou un lien.</p>
+                    <p className="px-5 py-6 text-center text-sm text-muted-foreground">{t("Aucun cours dans ce chapitre. Ajoutez un fichier ou un lien.")}</p>
                   ) : (
                     <ul className="divide-y divide-border">
                       {list.map((r) => {
-                        const type = resourceType(r);
+                        const type = resourceType(r, t);
                         const href = r.kind === "link" ? r.url! : `/api/fichiers/${r.id}`;
                         return (
-                          <li key={r.id} className="flex items-center gap-4 px-5 py-3.5">
-                            <span className={cn("inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-semibold tracking-wide", type.tone)}>
+                          <li key={r.id} className="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5">
+                            <span className={cn("inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-semibold tracking-wide rtl:font-sans rtl:tracking-normal", type.tone)}>
                               {type.tag}
                             </span>
                             <div className="min-w-0 flex-1">
@@ -205,14 +212,14 @@ export default async function SubjectPage({ params }: Params) {
                               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                 {r.description && <span className="line-clamp-1">{r.description}</span>}
                                 {r.description && <span aria-hidden>·</span>}
-                                {r.kind === "link" && <span>{resourceLabel(r)}</span>}
-                                {r.sizeBytes != null && <span>{formatBytes(r.sizeBytes)}</span>}
+                                {r.kind === "link" && <span>{resourceLabel(r, t)}</span>}
+                                {r.sizeBytes != null && <span>{formatBytes(r.sizeBytes, t)}</span>}
                                 <span aria-hidden>·</span>
-                                <span>{formatDate(r.createdAt)}</span>
+                                <span>{formatDate(r.createdAt, false, intl)}</span>
                               </div>
                             </div>
                             <div className="flex shrink-0 items-center">
-                              <Button asChild variant="ghost" size="icon" aria-label="Ouvrir">
+                              <Button asChild variant="ghost" size="icon" aria-label={t("Ouvrir")}>
                                 <a href={href} target="_blank" rel="noreferrer">
                                   <ExternalLinkIcon />
                                 </a>
@@ -220,8 +227,8 @@ export default async function SubjectPage({ params }: Params) {
                               <ConfirmDelete
                                 action={deleteResourceAction}
                                 fields={{ resourceId: r.id }}
-                                title="Supprimer ce cours ?"
-                                description={`« ${r.title} » sera supprimé pour tous les élèves.`}
+                                title={t("Supprimer ce cours ?")}
+                                description={t("« {title} » sera supprimé pour tous les élèves.", { title: r.title })}
                               />
                             </div>
                           </li>
@@ -243,11 +250,11 @@ export default async function SubjectPage({ params }: Params) {
   const devoirsPanel = (
     <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Les élèves font les exercices avec des indices de l&apos;IA, jamais la réponse.</p>
+        <p className="text-sm text-muted-foreground">{t("Les élèves font les exercices avec des indices de l'IA, jamais la réponse.")}</p>
         <AssignmentDialog subjectId={subject.id} />
       </div>
       {assignmentRows.length === 0 ? (
-        <EmptyState title="Aucun devoir pour l'instant" text="Créez un devoir avec quelques exercices. Vous pourrez suivre les résultats de la classe." />
+        <EmptyState title={t("Aucun devoir pour l'instant")} text={t("Créez un devoir avec quelques exercices. Vous pourrez suivre les résultats de la classe.")} />
       ) : (
         assignmentRows.map(({ assignment: a, studentsDone, total, correct }) => {
           const list = exercisesByAssignment.get(a.id) ?? [];
@@ -261,42 +268,42 @@ export default async function SubjectPage({ params }: Params) {
                     <div className="min-w-0">
                       <h3 className="font-semibold text-navy">{a.title}</h3>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <Badge variant="soft">{list.length} exercice(s)</Badge>
-                        <Badge variant="outline">{a.maxHints} indice(s) max</Badge>
+                        <Badge variant="soft">{t("{n} exercice(s)", { n: list.length })}</Badge>
+                        <Badge variant="outline">{t("{n} indice(s) max", { n: a.maxHints })}</Badge>
                         {a.dueAt && (
                           <Badge variant={late ? "warning" : "outline"}>
-                            {late ? "Terminé le" : "Pour le"} {formatDate(a.dueAt, true)}
+                            {t(late ? "Terminé le {date}" : "Pour le {date}", { date: formatDate(a.dueAt, true, intl) })}
                           </Badge>
                         )}
-                        <span>Publié le {formatDate(a.createdAt)}</span>
+                        <span>{t("Publié le {date}", { date: formatDate(a.createdAt, false, intl) })}</span>
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-5">
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="text-lg font-bold text-navy tabular-nums">
                         {studentsDone}/{students.length}
                       </p>
-                      <p className="text-xs text-muted-foreground">élèves ont commencé</p>
+                      <p className="text-xs text-muted-foreground">{t("élèves ont commencé")}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="text-lg font-bold text-navy tabular-nums">{rate === null ? "—" : `${rate} %`}</p>
-                      <p className="text-xs text-muted-foreground">de réussite</p>
+                      <p className="text-xs text-muted-foreground">{t("de réussite")}</p>
                     </div>
                     <ConfirmDelete
                       action={deleteAssignmentAction}
                       fields={{ assignmentId: a.id }}
-                      title="Supprimer ce devoir ?"
-                      description="Les exercices et les résultats des élèves seront aussi supprimés."
+                      title={t("Supprimer ce devoir ?")}
+                      description={t("Les exercices et les résultats des élèves seront aussi supprimés.")}
                     />
                   </div>
                 </div>
                 {a.instructions && <p className="rounded-lg bg-muted px-4 py-3 text-sm text-foreground/80">{a.instructions}</p>}
                 <details className="group rounded-lg border border-border">
                   <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy">
-                    Voir les exercices
-                    <span className="text-xs text-muted-foreground group-open:hidden">Afficher</span>
-                    <span className="hidden text-xs text-muted-foreground group-open:inline">Masquer</span>
+                    {t("Voir les exercices")}
+                    <span className="text-xs text-muted-foreground group-open:hidden">{t("Afficher")}</span>
+                    <span className="hidden text-xs text-muted-foreground group-open:inline">{t("Masquer")}</span>
                   </summary>
                   <ol className="grid grid-cols-1 gap-2 border-t border-border px-4 py-3">
                     {list.map((e) => (
@@ -304,7 +311,7 @@ export default async function SubjectPage({ params }: Params) {
                         <span className="w-5 shrink-0 pt-px font-mono text-xs text-muted-foreground tabular-nums">{e.position}.</span>
                         <div>
                           <p className="whitespace-pre-line text-foreground">{e.statement}</p>
-                          {e.expectedAnswer && <p className="mt-0.5 text-xs text-muted-foreground">Réponse attendue : {e.expectedAnswer}</p>}
+                          {e.expectedAnswer && <p className="mt-0.5 text-xs text-muted-foreground">{t("Réponse attendue :")} {e.expectedAnswer}</p>}
                         </div>
                       </li>
                     ))}
@@ -323,9 +330,9 @@ export default async function SubjectPage({ params }: Params) {
     <div className="grid grid-cols-1 gap-4">
       {students.length === 0 ? (
         <EmptyState
-          title="Aucun élève inscrit"
-          text={`Partagez le code ${subject.code} avec vos élèves : ils l'entrent dans leur espace pour rejoindre la matière.`}
-          action={<CopyButton value={invite} label="Copier l'invitation" toastText="Invitation copiée" variant="default" size="default" />}
+          title={t("Aucun élève inscrit")}
+          text={t("Partagez le code {code} avec vos élèves : ils l'entrent dans leur espace pour rejoindre la matière.", { code: subject.code })}
+          action={<CopyButton value={invite} label={t("Copier l'invitation")} toastText={t("Invitation copiée")} variant="default" size="default" />}
         />
       ) : (
         <Card className="py-2">
@@ -333,12 +340,12 @@ export default async function SubjectPage({ params }: Params) {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Élève</TableHead>
-                  <TableHead>Inscrit le</TableHead>
-                  <TableHead className="text-right">Exercices faits</TableHead>
-                  <TableHead className="text-right">Réussite</TableHead>
-                  <TableHead className="text-right">Indices / exo</TableHead>
-                  <TableHead>Statut</TableHead>
+                  <TableHead>{t("Élève")}</TableHead>
+                  <TableHead>{t("Inscrit le")}</TableHead>
+                  <TableHead className="text-end">{t("Exercices faits")}</TableHead>
+                  <TableHead className="text-end">{t("Réussite")}</TableHead>
+                  <TableHead className="text-end">{t("Indices / exo")}</TableHead>
+                  <TableHead>{t("Statut")}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -348,12 +355,12 @@ export default async function SubjectPage({ params }: Params) {
                   const hints = Math.round(s.avgHints * 10) / 10;
                   const status =
                     rate === null
-                      ? { label: "Pas commencé", variant: "outline" as const }
+                      ? { label: t("Pas commencé"), variant: "outline" as const }
                       : hints >= 2.5 || rate < 50
-                        ? { label: "À aider", variant: "danger" as const }
+                        ? { label: t("À aider"), variant: "danger" as const }
                         : rate >= 90 && hints <= 0.5
-                          ? { label: "Autonome", variant: "success" as const }
-                          : { label: "En progrès", variant: "soft" as const };
+                          ? { label: t("Autonome"), variant: "success" as const }
+                          : { label: t("En progrès"), variant: "soft" as const };
                   return (
                     <TableRow key={s.id}>
                       <TableCell>
@@ -365,22 +372,22 @@ export default async function SubjectPage({ params }: Params) {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{formatDate(s.joinedAt)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{s.attempts}</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">{rate === null ? "—" : `${rate} %`}</TableCell>
-                      <TableCell className="text-right tabular-nums">{s.attempts ? hints : "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatDate(s.joinedAt, false, intl)}</TableCell>
+                      <TableCell className="text-end tabular-nums">{s.attempts}</TableCell>
+                      <TableCell className="text-end font-semibold tabular-nums">{rate === null ? "—" : `${rate} %`}</TableCell>
+                      <TableCell className="text-end tabular-nums">{s.attempts ? hints : "—"}</TableCell>
                       <TableCell>
                         <Badge variant={status.variant}>{status.label}</Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <ConfirmDelete
                           action={removeStudentAction}
                           fields={{ subjectId: subject.id, studentId: s.id }}
-                          title={`Retirer ${s.username} ?`}
-                          description="L'élève n'aura plus accès à cette matière. Il pourra la rejoindre de nouveau avec le code."
-                          confirmLabel="Retirer"
+                          title={t("Retirer {name} ?", { name: s.username })}
+                          description={t("L'élève n'aura plus accès à cette matière. Il pourra la rejoindre de nouveau avec le code.")}
+                          confirmLabel={t("Retirer")}
                           trigger={
-                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-red-50 hover:text-destructive" aria-label="Retirer l'élève">
+                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-red-50 hover:text-destructive" aria-label={t("Retirer l'élève")}>
                               <UserMinusIcon />
                             </Button>
                           }
@@ -400,24 +407,24 @@ export default async function SubjectPage({ params }: Params) {
   return (
     <div className="grid grid-cols-1 gap-6">
       <Link href="/prof/matieres" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-navy">
-        <ArrowLeftIcon className="size-4" /> Mes matières
+        <ArrowLeftIcon className="size-4 rtl:-scale-x-100" /> {t("Mes matières")}
       </Link>
 
       {/* En-tête de la matière */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="relative flex flex-col overflow-hidden rounded-xl border border-border bg-white p-6">
-          <span className="absolute inset-y-0 left-0 w-1" style={{ background: subject.color }} aria-hidden />
+        <div className="relative flex flex-col overflow-hidden rounded-xl border border-border bg-white p-5 sm:p-6">
+          <span className="absolute inset-y-0 start-0 w-1" style={{ background: subject.color }} aria-hidden />
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-[28px]">{subject.name}</h1>
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight break-words text-navy sm:text-[28px]">{subject.name}</h1>
             <Badge variant="soft">{subject.level}</Badge>
           </div>
-          {subject.description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{subject.description}</p>}
+          {subject.description && <p dir="auto" className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{subject.description}</p>}
           <div className="mt-auto flex flex-wrap gap-2 pt-5">
             <SubjectFormDialog
               subject={subject}
               classOptions={classOptions}
               trigger={
-                <Button variant="outline" size="sm" aria-label="Modifier la matière">
+                <Button variant="outline" size="sm" aria-label={t("Modifier la matière")}>
                   <PencilIcon />
                 </Button>
               }
@@ -425,11 +432,11 @@ export default async function SubjectPage({ params }: Params) {
             <ConfirmDelete
               action={deleteSubjectAction}
               fields={{ subjectId: subject.id }}
-              title="Supprimer cette matière ?"
-              description="Les cours, devoirs, résultats et inscriptions des élèves seront définitivement supprimés."
-              confirmLabel="Supprimer la matière"
+              title={t("Supprimer cette matière ?")}
+              description={t("Les cours, devoirs, résultats et inscriptions des élèves seront définitivement supprimés.")}
+              confirmLabel={t("Supprimer la matière")}
               trigger={
-                <Button variant="outline" size="sm" className="hover:border-red-200 hover:bg-red-50 hover:text-destructive" aria-label="Supprimer la matière">
+                <Button variant="outline" size="sm" className="hover:border-red-200 hover:bg-red-50 hover:text-destructive" aria-label={t("Supprimer la matière")}>
                   <Trash2Icon />
                 </Button>
               }
@@ -438,25 +445,25 @@ export default async function SubjectPage({ params }: Params) {
         </div>
 
         <div className="rounded-xl border border-border bg-white p-5">
-          <p className="text-sm text-muted-foreground">Code de la matière</p>
+          <p className="text-sm text-muted-foreground">{t("Code de la matière")}</p>
           <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2.5">
             <p className="font-mono text-xl font-semibold tracking-[0.12em] text-navy">{subject.code}</p>
-            <CopyButton value={subject.code} toastText="Code copié" variant="ghost" />
+            <CopyButton value={subject.code} toastText={t("Code copié")} variant="ghost" />
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Ce code ne change jamais.</p>
-          <CopyButton value={invite} label="Inviter" toastText="Invitation copiée" variant="default" size="default" className="mt-4 w-full" />
+          <p className="mt-2 text-xs text-muted-foreground">{t("Ce code ne change jamais.")}</p>
+          <CopyButton value={invite} label={t("Inviter")} toastText={t("Invitation copiée")} variant="default" size="default" className="mt-4 w-full" />
         </div>
       </div>
 
       <KpiStrip
         className="sm:grid-cols-3 xl:grid-cols-6"
         items={[
-          { label: "Élèves", value: summary.students },
-          { label: "Chapitres", value: summary.chapters },
-          { label: "Cours", value: summary.resources },
-          { label: "Devoirs", value: summary.assignments },
-          { label: "Exercices", value: summary.exercises },
-          { label: "Réussite", value: summary.successRate === null ? "—" : `${summary.successRate} %` },
+          { label: t("Élèves"), value: summary.students },
+          { label: t("Chapitres"), value: summary.chapters },
+          { label: t("Cours"), value: summary.resources },
+          { label: t("Devoirs"), value: summary.assignments },
+          { label: t("Exercices"), value: summary.exercises },
+          { label: t("Réussite"), value: summary.successRate === null ? "—" : `${summary.successRate} %` },
         ]}
       />
 

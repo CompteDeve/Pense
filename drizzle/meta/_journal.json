@@ -36,6 +36,13 @@
       "when": 1797334948638,
       "tag": "0004_niveaux_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797344170767,
+      "tag": "0005_notifications",
+      "breakpoints": true
     }
   ]
 }

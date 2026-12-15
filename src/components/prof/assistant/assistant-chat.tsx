@@ -4,6 +4,8 @@ import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransi
 import { useRouter } from "next/navigation";
 import { Loader2Icon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
+import { useT } from "@/lib/i18n/client";
+import { draftTitle } from "@/lib/draft-title";
 import { deleteDraftAction, prepareAssignmentAction, publishPdfAction, setDraftSubjectAction } from "@/lib/actions/assistant";
 import { AssignmentDialog, type AssignmentInitial } from "@/components/prof/assignment-dialog";
 import { FormAlert, FormField } from "@/components/form-field";
@@ -42,6 +44,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
   const [publishFor, setPublishFor] = useState<ChatMessage | null>(null);
   const [assignment, setAssignment] = useState<{ key: number; initial: AssignmentInitial } | null>(null);
   const [preparingId, setPreparingId] = useState<string | null>(null);
+  const t = useT();
   const [, startTransition] = useTransition();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -100,7 +103,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
       });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? "Une erreur est survenue. Réessayez dans un instant.");
+        throw new Error(data.error ?? t("Une erreur est survenue. Réessayez dans un instant."));
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -113,7 +116,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
     } catch (e) {
       if (!controller.signal.aborted) {
         setMessages((m) => m.filter((x) => x.id !== userMsg.id && x.id !== botMsg.id));
-        setError(e instanceof Error ? e.message : "Une erreur est survenue.");
+        setError(e instanceof Error ? e.message : t("Une erreur est survenue."));
         setInput(content);
       }
       // Arrêt demandé : on garde ce qui a déjà été écrit
@@ -141,14 +144,14 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
 
   async function prepareAssignment(msg: ChatMessage) {
     if (!subjectId) {
-      toast.error("Choisissez d'abord une matière, en bas à gauche de la zone de message.");
+      toast.error(t("Choisissez d'abord une matière, en bas à gauche de la zone de message."));
       return;
     }
     setPreparingId(msg.id);
     const result = await prepareAssignmentAction(msg.id);
     setPreparingId(null);
     if (!result.ok) {
-      toast.error(result.error);
+      toast.error(t(result.error));
       return;
     }
     setAssignment({ key: Date.now(), initial: result.draft });
@@ -157,9 +160,9 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Texte copié.");
+      toast.success(t("Texte copié."));
     } catch {
-      toast.error("Impossible de copier le texte.");
+      toast.error(t("Impossible de copier le texte."));
     }
   }
 
@@ -169,17 +172,17 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
     <div className="flex h-full flex-col">
       {/* Barre du haut */}
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4 sm:px-5">
-        <h1 className="min-w-0 truncate text-sm font-semibold text-navy sm:text-base" title={draft.title}>
-          {draft.title}
+        <h1 className="min-w-0 truncate text-sm font-semibold text-navy sm:text-base" title={draftTitle(draft.title, t)}>
+          {draftTitle(draft.title, t)}
         </h1>
         <form
           action={deleteDraftAction}
           onSubmit={(e) => {
-            if (!confirm("Supprimer cette discussion ?")) e.preventDefault();
+            if (!confirm(t("Supprimer cette discussion ?"))) e.preventDefault();
           }}
         >
           <input type="hidden" name="draftId" value={draft.id} />
-          <Button type="submit" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" aria-label="Supprimer la discussion">
+          <Button type="submit" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" aria-label={t("Supprimer la discussion")}>
             <Trash2Icon />
           </Button>
         </form>
@@ -190,18 +193,20 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6" aria-live="polite">
           {!enabled && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              L&apos;assistant IA n&apos;est pas encore activé. Ajoutez votre clé ANTHROPIC_API_KEY dans le fichier .env, puis redémarrez Pensa.
+              {t("L'assistant IA n'est pas encore activé. Ajoutez votre clé")} <span dir="ltr">ANTHROPIC_API_KEY</span> {t("dans le fichier")}{" "}
+              <span dir="ltr">.env</span>
+              {t(", puis redémarrez Pensa.")}
             </div>
           )}
 
           {messages.length === 0 && enabled && (
-            <p className="py-16 text-center text-sm text-muted-foreground">Écrivez votre premier message ci-dessous.</p>
+            <p className="py-16 text-center text-sm text-muted-foreground">{t("Écrivez votre premier message ci-dessous.")}</p>
           )}
 
           {messages.map((m) =>
             m.role === "user" ? (
               <div key={m.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-3xl bg-secondary px-5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-navy">
+                <div dir="auto" className="max-w-[85%] rounded-3xl bg-secondary px-5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-navy">
                   {m.content}
                 </div>
               </div>
@@ -212,16 +217,16 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
                 ) : (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2Icon className="size-4 animate-spin" />
-                    L&apos;IA prépare sa réponse…
+                    {t("L'IA prépare sa réponse…")}
                   </p>
                 )}
                 {m.content && !(streaming && m.id === lastId) && (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
                     <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => copy(m.content)}>
-                      Copier
+                      {t("Copier")}
                     </Button>
                     <Button size="sm" variant="outline" className="h-8" disabled={m.id.startsWith("tmp-")} onClick={() => setPublishFor(m)}>
-                      Publier en PDF
+                      {t("Publier en PDF")}
                     </Button>
                     <Button
                       size="sm"
@@ -231,7 +236,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
                       onClick={() => prepareAssignment(m)}
                     >
                       {preparingId === m.id && <Loader2Icon className="animate-spin" />}
-                      {preparingId === m.id ? "Préparation du devoir…" : "Créer un devoir"}
+                      {preparingId === m.id ? t("Préparation du devoir…") : t("Créer un devoir")}
                     </Button>
                   </div>
                 )}
@@ -254,7 +259,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
         >
           <Composer
             inputRef={inputRef}
-            placeholder="Demander à l'assistant de cours"
+            placeholder={t("Demander à l'assistant de cours")}
             onEnter={() => void send(inputRef.current?.value ?? "")}
             streaming={streaming}
             onStop={() => abortRef.current?.abort()}
@@ -262,7 +267,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
             left={<SubjectPill subjects={subjects} value={subjectId} onChange={changeSubject} />}
           />
           <p className="mt-2 text-center text-xs text-muted-foreground">
-            L&apos;IA peut se tromper. Relisez toujours avant de publier pour vos élèves.
+            {t("L'IA peut se tromper. Relisez toujours avant de publier pour vos élèves.")}
           </p>
         </form>
       </div>
@@ -306,6 +311,7 @@ function PublishDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const t = useT();
   const [subjectId, setSubjectId] = useState(defaultSubjectId);
   const chapters = subjects.find((s) => s.id === subjectId)?.chapters ?? [];
   const [chapterId, setChapterId] = useState(chapters[0]?.id ?? "__new__");
@@ -313,8 +319,8 @@ function PublishDialog({
     const result = await publishPdfAction(prev, formData);
     if (result.ok) {
       const target = result.values?.subjectId;
-      toast.success(result.message ?? "Cours publié.", {
-        action: target ? { label: "Voir", onClick: () => router.push(`/prof/matieres/${target}`) } : undefined,
+      toast.success(t(result.message ?? "Cours publié."), {
+        action: target ? { label: t("Voir"), onClick: () => router.push(`/prof/matieres/${target}`) } : undefined,
       });
       onClose();
       router.refresh();
@@ -327,13 +333,13 @@ function PublishDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Publier en PDF</DialogTitle>
-          <DialogDescription>Le texte de l&apos;IA devient un cours PDF, rangé dans un chapitre de la matière et visible par les élèves.</DialogDescription>
+          <DialogTitle>{t("Publier en PDF")}</DialogTitle>
+          <DialogDescription>{t("Le texte de l'IA devient un cours PDF, rangé dans un chapitre de la matière et visible par les élèves.")}</DialogDescription>
         </DialogHeader>
         <form action={action} className="grid grid-cols-1 gap-4" noValidate>
           {state.error && <FormAlert>{state.error}</FormAlert>}
           <input type="hidden" name="messageId" value={message.id} />
-          <FormField label="Matière" htmlFor="p-subject" required error={fe.subjectId}>
+          <FormField label={t("Matière")} htmlFor="p-subject" required error={fe.subjectId}>
             <NativeSelect
               id="p-subject"
               name="subjectId"
@@ -344,7 +350,7 @@ function PublishDialog({
               }}
               aria-invalid={!!fe.subjectId}
             >
-              <option value="">Choisir une matière</option>
+              <option value="">{t("Choisir une matière")}</option>
               {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} — {s.level}
@@ -353,33 +359,33 @@ function PublishDialog({
             </NativeSelect>
           </FormField>
           {subjectId && (
-            <FormField label="Chapitre" htmlFor="p-chapter" required error={fe.chapterId}>
+            <FormField label={t("Chapitre")} htmlFor="p-chapter" required error={fe.chapterId}>
               <NativeSelect id="p-chapter" name="chapterId" value={chapterId} onChange={(e) => setChapterId(e.target.value)}>
                 {chapters.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
                   </option>
                 ))}
-                <option value="__new__">+ Nouveau chapitre…</option>
+                <option value="__new__">{t("+ Nouveau chapitre…")}</option>
               </NativeSelect>
             </FormField>
           )}
           {subjectId && chapterId === "__new__" && (
-            <FormField label="Titre du nouveau chapitre" htmlFor="p-newch" required error={fe.newChapter}>
+            <FormField label={t("Titre du nouveau chapitre")} htmlFor="p-newch" required error={fe.newChapter}>
               <Input id="p-newch" name="newChapter" defaultValue={state.values?.newChapter ?? defaultTitle} maxLength={120} aria-invalid={!!fe.newChapter} />
             </FormField>
           )}
-          <FormField label="Titre du cours" htmlFor="p-title" required error={fe.title}>
+          <FormField label={t("Titre du cours")} htmlFor="p-title" required error={fe.title}>
             <Input id="p-title" name="title" defaultValue={state.values?.title ?? defaultTitle} maxLength={120} aria-invalid={!!fe.title} />
           </FormField>
-          <FormField label="Description" htmlFor="p-desc" hint="Facultatif." error={fe.description}>
+          <FormField label={t("Description")} htmlFor="p-desc" hint={t("Facultatif.")} error={fe.description}>
             <Textarea id="p-desc" name="description" rows={2} defaultValue={state.values?.description} maxLength={500} />
           </FormField>
           <DialogFooter className="mt-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              Annuler
+              {t("Annuler")}
             </Button>
-            <SubmitButton pendingText="Création du PDF…">Publier le cours</SubmitButton>
+            <SubmitButton pendingText={t("Création du PDF…")}>{t("Publier le cours")}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>

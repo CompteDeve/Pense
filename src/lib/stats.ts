@@ -1,6 +1,8 @@
 import "server-only";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { getT } from "@/lib/i18n/server";
+import { translateClassText } from "@/lib/levels";
 
 const { subjects, enrollments, attempts, users, aiAdvice } = schema;
 
@@ -24,6 +26,7 @@ export type SubjectSummary = {
 };
 
 export async function getSubjectSummaries(teacherId: string): Promise<SubjectSummary[]> {
+  const t = await getT();
   const rows = await db
     .select({
       id: subjects.id,
@@ -49,6 +52,8 @@ export async function getSubjectSummaries(teacherId: string): Promise<SubjectSum
 
   return rows.map(({ correct, ...r }) => ({
     ...r,
+    // Classe affichée dans la langue choisie
+    level: translateClassText(r.level, t),
     successRate: r.attempts > 0 ? Math.round((correct / r.attempts) * 100) : null,
   }));
 }
@@ -97,6 +102,7 @@ export type SubjectInsights = {
 
 /** Analyse de la classe à partir des tentatives des élèves. */
 export async function getSubjectInsights(subjectIds: string[]): Promise<Map<string, SubjectInsights>> {
+  const t = await getT();
   const result = new Map<string, SubjectInsights>();
   for (const id of subjectIds) result.set(id, { subjectId: id, activeStudents: 0, errors: [], needHelp: [], autonomous: [] });
   if (!subjectIds.length) return result;
@@ -135,8 +141,8 @@ export async function getSubjectInsights(subjectIds: string[]): Promise<Map<stri
       successRate: Math.round((row.correct / row.total) * 100),
       avgHints: Math.round(row.avgHints * 10) / 10,
     };
-    if (insight.avgHints >= 2.5) s.needHelp.push({ ...insight, reason: `${insight.avgHints} indices en moyenne par exercice` });
-    else if (insight.successRate < 50) s.needHelp.push({ ...insight, reason: `seulement ${insight.successRate} % de réussite` });
+    if (insight.avgHints >= 2.5) s.needHelp.push({ ...insight, reason: t("{n} indices en moyenne par exercice", { n: insight.avgHints }) });
+    else if (insight.successRate < 50) s.needHelp.push({ ...insight, reason: t("seulement {n} % de réussite", { n: insight.successRate }) });
     else if (insight.successRate >= 90 && insight.avgHints <= 0.5) s.autonomous.push(insight);
   }
 

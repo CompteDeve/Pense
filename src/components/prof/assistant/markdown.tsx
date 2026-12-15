@@ -5,7 +5,7 @@ import remarkGfm from "remark-gfm";
 
 export function Markdown({ children }: { children: string }) {
   return (
-    <div className="pensa-md">
+    <div className="pensa-md" dir="auto">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

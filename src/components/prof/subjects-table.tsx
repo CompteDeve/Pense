@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/client";
 
 export type SubjectRow = {
   id: string;
@@ -28,13 +29,14 @@ export const PAGE_SIZE = 10;
 
 /** Flèches « précédentes / suivantes » : on voit toujours 10 matières au maximum. */
 function Pager({ page, pages, total, onChange }: { page: number; pages: number; total: number; onChange: (p: number) => void }) {
+  const { t } = useI18n();
   if (total <= PAGE_SIZE) return null;
   const from = page * PAGE_SIZE + 1;
   const to = Math.min(total, (page + 1) * PAGE_SIZE);
   return (
     <div className="flex items-center gap-2">
       <span className="text-xs text-muted-foreground tabular-nums">
-        {from}–{to} sur {total}
+        {t("{from}–{to} sur {total}", { from, to, total })}
       </span>
       <Button
         variant="outline"
@@ -42,8 +44,8 @@ function Pager({ page, pages, total, onChange }: { page: number; pages: number; 
         className="size-8"
         onClick={() => onChange(page - 1)}
         disabled={page === 0}
-        aria-label="Voir les 10 matières précédentes"
-        title="10 précédentes"
+        aria-label={t("Voir les 10 matières précédentes")}
+        title={t("10 précédentes")}
       >
         <ChevronUpIcon />
       </Button>
@@ -53,8 +55,8 @@ function Pager({ page, pages, total, onChange }: { page: number; pages: number; 
         className="size-8"
         onClick={() => onChange(page + 1)}
         disabled={page >= pages - 1}
-        aria-label="Voir les 10 matières suivantes"
-        title="10 suivantes"
+        aria-label={t("Voir les 10 matières suivantes")}
+        title={t("10 suivantes")}
       >
         <ChevronDownIcon />
       </Button>
@@ -66,6 +68,7 @@ export function SubjectsTable({ rows }: { rows: SubjectRow[] }) {
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const visible = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { t, intl } = useI18n();
 
   return (
     <div className="grid grid-cols-1 gap-3">
@@ -76,15 +79,15 @@ export function SubjectsTable({ rows }: { rows: SubjectRow[] }) {
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead>Matière</TableHead>
-            <TableHead>Code matière</TableHead>
-            <TableHead className="hidden md:table-cell">Code d&apos;invitation</TableHead>
-            <TableHead className="hidden lg:table-cell">Créée le</TableHead>
-            <TableHead className="text-right">Élèves</TableHead>
-            <TableHead className="hidden text-right sm:table-cell">Chapitres</TableHead>
-            <TableHead className="hidden text-right sm:table-cell">Cours</TableHead>
-            <TableHead className="hidden text-right sm:table-cell">Devoirs</TableHead>
-            <TableHead className="hidden xl:table-cell">Réussite</TableHead>
+            <TableHead>{t("Matière")}</TableHead>
+            <TableHead>{t("Code matière")}</TableHead>
+            <TableHead className="hidden md:table-cell">{t("Code d'invitation")}</TableHead>
+            <TableHead className="hidden lg:table-cell">{t("Créée le")}</TableHead>
+            <TableHead className="text-end">{t("Élèves")}</TableHead>
+            <TableHead className="hidden text-end sm:table-cell">{t("Chapitres")}</TableHead>
+            <TableHead className="hidden text-end sm:table-cell">{t("Cours")}</TableHead>
+            <TableHead className="hidden text-end sm:table-cell">{t("Devoirs")}</TableHead>
+            <TableHead className="hidden xl:table-cell">{t("Réussite")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -109,18 +112,18 @@ export function SubjectsTable({ rows }: { rows: SubjectRow[] }) {
               <TableCell className="hidden md:table-cell">
                 <SubjectCodeChip code={s.code} />
               </TableCell>
-              <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{formatDate(s.createdAt)}</TableCell>
-              <TableCell className="text-right font-semibold tabular-nums">{s.students}</TableCell>
-              <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.chapters}</TableCell>
-              <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.resources}</TableCell>
-              <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.assignments}</TableCell>
+              <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{formatDate(s.createdAt, false, intl)}</TableCell>
+              <TableCell className="text-end font-semibold tabular-nums">{s.students}</TableCell>
+              <TableCell className="hidden text-end tabular-nums sm:table-cell">{s.chapters}</TableCell>
+              <TableCell className="hidden text-end tabular-nums sm:table-cell">{s.resources}</TableCell>
+              <TableCell className="hidden text-end tabular-nums sm:table-cell">{s.assignments}</TableCell>
               <TableCell className="hidden min-w-36 xl:table-cell">
                 {s.successRate === null ? (
                   <span className="text-xs text-muted-foreground">—</span>
                 ) : (
                   <div className="flex items-center gap-2">
                     <Progress value={s.successRate} className="h-1.5" />
-                    <span className="w-9 text-right text-xs font-semibold tabular-nums">{s.successRate}%</span>
+                    <span className="w-9 text-end text-xs font-semibold tabular-nums">{s.successRate}%</span>
                   </div>
                 )}
               </TableCell>

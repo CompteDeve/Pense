@@ -11,10 +11,11 @@ import { classLabel } from "@/lib/levels";
 import { getOwnedClass } from "@/lib/school";
 import { removeSubjectFolder } from "@/lib/storage";
 import { fieldErrorsFrom, SUBJECT_COLORS, type FormState } from "@/lib/validation";
+import { msg } from "@/lib/i18n/translate-core";
 
 const subjectSchema = z.object({
-  name: z.string().trim().min(2, "Le nom de la matière est obligatoire.").max(60, "60 caractères maximum."),
-  description: z.string().trim().max(500, "500 caractères maximum.").optional(),
+  name: z.string().trim().min(2, msg("Le nom de la matière est obligatoire.")).max(60, msg("60 caractères maximum.")),
+  description: z.string().trim().max(500, msg("500 caractères maximum.")).optional(),
   color: z.enum(SUBJECT_COLORS).catch(SUBJECT_COLORS[0]),
 });
 
@@ -36,7 +37,7 @@ export async function createSubjectAction(_prev: FormState, formData: FormData):
   const cls = await getOwnedClass(raw.classId ?? "", teacher.id);
   if (!parsed.success || !cls) {
     return {
-      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(cls ? {} : { classId: "Choisissez une classe." }) },
+      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(cls ? {} : { classId: msg("Choisissez une classe.") }) },
       values: raw,
     };
   }
@@ -61,7 +62,7 @@ export async function createSubjectAction(_prev: FormState, formData: FormData):
       // Collision très rare sur un code unique : on réessaie avec de nouveaux codes.
       if (i === 9) {
         console.error(e);
-        return { error: "Impossible de créer la matière. Réessayez.", values: raw };
+        return { error: msg("Impossible de créer la matière. Réessayez."), values: raw };
       }
     }
   }
@@ -74,7 +75,7 @@ export async function updateSubjectAction(_prev: FormState, formData: FormData):
   const teacher = await requireTeacher();
   const subjectId = String(formData.get("subjectId") ?? "");
   const subject = await getOwnedSubject(subjectId, teacher.id);
-  if (!subject) return { error: "Matière introuvable." };
+  if (!subject) return { error: msg("Matière introuvable.") };
 
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = subjectSchema.safeParse(raw);
@@ -83,7 +84,7 @@ export async function updateSubjectAction(_prev: FormState, formData: FormData):
   const classMissing = raw.classId ? !cls : !!subject.classId;
   if (!parsed.success || classMissing) {
     return {
-      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(classMissing ? { classId: "Choisissez une classe." } : {}) },
+      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(classMissing ? { classId: msg("Choisissez une classe.") } : {}) },
       values: raw,
     };
   }
@@ -100,7 +101,7 @@ export async function updateSubjectAction(_prev: FormState, formData: FormData):
     .where(eq(schema.subjects.id, subject.id));
 
   revalidatePath("/prof", "layout");
-  return { ok: true, message: "Matière mise à jour." };
+  return { ok: true, message: msg("Matière mise à jour.") };
 }
 
 export async function deleteSubjectAction(formData: FormData) {

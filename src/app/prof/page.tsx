@@ -13,8 +13,12 @@ import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectsTable } from "@/components/prof/subjects-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Rich } from "@/components/rich-text";
+import { getI18n, getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Tableau de bord" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("Tableau de bord") };
+}
 
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", hour12: false, timeZone: process.env.TZ ?? "Europe/Paris" }).format(new Date()));
@@ -23,6 +27,7 @@ function greeting() {
 
 export default async function DashboardPage() {
   const teacher = await requireTeacher();
+  const { t, intl } = await getI18n();
   const subjects = await getSubjectSummaries(teacher.id);
   const [studentCount, insightSubjects, chapterSlices, levels, classOptions] = await Promise.all([
     countDistinctStudents(subjects.map((s) => s.id)),
@@ -41,7 +46,7 @@ export default async function DashboardPage() {
     }),
     { resources: 0, assignments: 0, exercises: 0 },
   );
-  const today = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  const today = new Intl.DateTimeFormat(intl, { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
   const schoolSection =
     levels.length === 0 ? null : (
@@ -50,23 +55,23 @@ export default async function DashboardPage() {
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 <Card className="min-w-0">
                   <CardHeader>
-                    <CardTitle>Classes par niveau</CardTitle>
-                    <CardDescription>Le nombre de classes créées dans chaque niveau.</CardDescription>
+                    <CardTitle>{t("Classes par niveau")}</CardTitle>
+                    <CardDescription>{t("Le nombre de classes créées dans chaque niveau.")}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <ClassesPerLevelChart
-                      data={levels.map((l) => ({ short: l.label.replace(/^Niveau /, ""), label: `${l.label} · ${l.arabic}`, color: l.color, classes: l.classes.length }))}
+                      data={levels.map((l) => ({ short: l.short, label: l.label, color: l.color, classes: l.classes.length }))}
                     />
                   </CardContent>
                 </Card>
                 <Card className="min-w-0">
                   <CardHeader>
-                    <CardTitle>Matières par classe</CardTitle>
-                    <CardDescription>Le nombre de matières rattachées à chaque classe.</CardDescription>
+                    <CardTitle>{t("Matières par classe")}</CardTitle>
+                    <CardDescription>{t("Le nombre de matières rattachées à chaque classe.")}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     {allClasses.length === 0 ? (
-                      <p className="py-10 text-center text-sm text-muted-foreground">Aucune classe pour le moment.</p>
+                      <p className="py-10 text-center text-sm text-muted-foreground">{t("Aucune classe pour le moment.")}</p>
                     ) : (
                       <SubjectsPerClassChart
                         data={allClasses.map((c) => ({ label: c.label, level: c.levelLabel, color: c.color, subjects: c.subjects }))}
@@ -83,25 +88,26 @@ export default async function DashboardPage() {
     <div className="grid grid-cols-1 gap-8">
       <PageHeader
         eyebrow={today}
-        title={`${greeting()}, ${teacher.username}`}
-        description="Voici le résumé de vos classes."
+        title={t("{hello}, {name}", { hello: t(greeting()), name: teacher.username })}
+        description={t("Voici le résumé de vos classes.")}
       />
 
 
       {subjects.length === 0 ? (
         <div className="rounded-xl border border-dashed border-input bg-white px-6 py-16 text-center">
-          <h2 className="text-lg font-semibold text-navy">Créez votre première matière</h2>
+          <h2 className="text-lg font-semibold text-navy">{t("Créez votre première matière")}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-            Chaque matière reçoit un <strong className="font-semibold text-navy">code unique</strong>. Partagez-le avec vos
-            élèves pour qu&apos;ils rejoignent votre cours, voient vos supports et fassent vos devoirs.
+            <Rich
+              text={t("Chaque matière reçoit un <b>code unique</b>. Partagez-le avec vos élèves pour qu'ils rejoignent votre cours, voient vos supports et fassent vos devoirs.")}
+            />
           </p>
           <div className="mt-6 flex justify-center">
             {classOptions.length === 0 ? (
               <Button asChild>
-                <Link href="/prof/niveaux">Créer un niveau et une classe</Link>
+                <Link href="/prof/niveaux">{t("Créer un niveau et une classe")}</Link>
               </Button>
             ) : (
-              <SubjectFormDialog classOptions={classOptions} trigger={<Button>Créer une matière</Button>} />
+              <SubjectFormDialog classOptions={classOptions} trigger={<Button>{t("Créer une matière")}</Button>} />
             )}
           </div>
         </div>
@@ -111,10 +117,10 @@ export default async function DashboardPage() {
         <>
           <KpiStrip
             items={[
-              { label: "Matières", value: subjects.length, hint: "Chacune avec son code unique" },
-              { label: "Élèves", value: studentCount, hint: "Élèves différents inscrits" },
-              { label: "Cours déposés", value: totals.resources, hint: "PDF, Word, vidéos, liens…" },
-              { label: "Devoirs", value: totals.assignments, hint: `${totals.exercises} exercice(s) au total` },
+              { label: t("Matières"), value: subjects.length, hint: t("Chacune avec son code unique") },
+              { label: t("Élèves"), value: studentCount, hint: t("Élèves différents inscrits") },
+              { label: t("Cours déposés"), value: totals.resources, hint: t("PDF, Word, vidéos, liens…") },
+              { label: t("Devoirs"), value: totals.assignments, hint: t("{n} exercice(s) au total", { n: totals.exercises }) },
             ]}
           />
 
@@ -123,13 +129,13 @@ export default async function DashboardPage() {
           <Card>
             <CardHeader className="flex-row items-start justify-between gap-4">
               <div className="grid grid-cols-1 gap-1.5">
-                <CardTitle>Vos matières</CardTitle>
+                <CardTitle>{t("Vos matières")}</CardTitle>
                 <CardDescription>
-                  Les plus récentes en premier. Partagez le code d&apos;invitation avec vos élèves pour qu&apos;ils rejoignent la matière.
+                  {t("Les plus récentes en premier. Partagez le code d'invitation avec vos élèves pour qu'ils rejoignent la matière.")}
                 </CardDescription>
               </div>
               <Button asChild variant="outline" size="sm">
-                <Link href="/prof/matieres">Tout voir</Link>
+                <Link href="/prof/matieres">{t("Tout voir")}</Link>
               </Button>
             </CardHeader>
             <CardContent className="px-2">
@@ -140,8 +146,8 @@ export default async function DashboardPage() {
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card className="min-w-0">
               <CardHeader>
-                <CardTitle>Vue d&apos;ensemble</CardTitle>
-                <CardDescription>Élèves, cours et devoirs par matière. Survolez ou touchez une barre pour voir le nom de la matière.</CardDescription>
+                <CardTitle>{t("Vue d'ensemble")}</CardTitle>
+                <CardDescription>{t("Élèves, cours et devoirs par matière. Survolez ou touchez une barre pour voir le nom de la matière.")}</CardDescription>
               </CardHeader>
               <CardContent className="grid grid-cols-1 gap-4">
                 <SubjectsChart
@@ -153,8 +159,8 @@ export default async function DashboardPage() {
 
             <Card className="min-w-0">
               <CardHeader>
-                <CardTitle>Cours par chapitre</CardTitle>
-                <CardDescription>Le nombre de cours dans chaque chapitre de la matière.</CardDescription>
+                <CardTitle>{t("Cours par chapitre")}</CardTitle>
+                <CardDescription>{t("Le nombre de cours dans chaque chapitre de la matière.")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ChaptersDonutPicker
@@ -168,8 +174,8 @@ export default async function DashboardPage() {
 
           <section className="grid grid-cols-1 gap-4">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight text-navy">Analyse de la classe</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Ce que vos élèves n&apos;ont pas compris, qui aider, et quoi revoir demain.</p>
+              <h2 className="text-lg font-semibold tracking-tight text-navy">{t("Analyse de la classe")}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t("Ce que vos élèves n'ont pas compris, qui aider, et quoi revoir demain.")}</p>
             </div>
             <ClassInsights subjects={insightSubjects} />
           </section>

@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { NativeSelect } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
 import type { SubjectInsights } from "@/lib/stats";
+import { useI18n } from "@/lib/i18n/client";
 
 export type InsightSubject = {
   id: string;
@@ -26,6 +27,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
   const [selectedId, setSelectedId] = useState(firstWithData?.id);
   const subject = subjects.find((s) => s.id === selectedId) ?? subjects[0];
   const [pending, startTransition] = useTransition();
+  const { t, intl } = useI18n();
 
   if (!subject) return null;
   const { insights, advice } = subject;
@@ -34,8 +36,8 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
   function generate() {
     startTransition(async () => {
       const res = await generateAdviceAction(subject.id);
-      if (res.error) toast.error(res.error);
-      else toast.success("Nouveau conseil prêt !");
+      if (res.error) toast.error(t(res.error));
+      else toast.success(t("Nouveau conseil prêt !"));
     });
   }
 
@@ -44,7 +46,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
       {showPicker && subjects.length > 1 && (
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="insight-subject" className="text-sm text-muted-foreground">
-            Matière analysée :
+            {t("Matière analysée :")}
           </label>
           <NativeSelect
             id="insight-subject"
@@ -58,16 +60,15 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
               </option>
             ))}
           </NativeSelect>
-          <Badge variant="soft">{insights.activeStudents} élève(s) actif(s)</Badge>
+          <Badge variant="soft">{t("{n} élève(s) actif(s)", { n: insights.activeStudents })}</Badge>
         </div>
       )}
 
       {!hasData ? (
         <div className="rounded-xl border border-dashed border-input bg-white px-6 py-12 text-center">
-          <p className="font-semibold text-navy">Pas encore de données pour {subject.name}</p>
+          <p className="font-semibold text-navy">{t("Pas encore de données pour {name}", { name: subject.name })}</p>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
-            Dès que vos élèves feront les devoirs, Pensa affichera ici leurs erreurs fréquentes, les élèves à aider et un
-            conseil de l&apos;IA.
+            {t("Dès que vos élèves feront les devoirs, Pensa affichera ici leurs erreurs fréquentes, les élèves à aider et un conseil de l'IA.")}
           </p>
         </div>
       ) : (
@@ -75,12 +76,12 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
           {/* Erreurs fréquentes */}
           <Card className="xl:col-span-2">
             <CardHeader>
-              <CardTitle>Erreurs fréquentes de la classe</CardTitle>
-              <CardDescription>Part des élèves actifs qui ont fait chaque erreur.</CardDescription>
+              <CardTitle>{t("Erreurs fréquentes de la classe")}</CardTitle>
+              <CardDescription>{t("Part des élèves actifs qui ont fait chaque erreur.")}</CardDescription>
             </CardHeader>
             <CardContent>
               {insights.errors.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aucune erreur répétée. Bravo à la classe !</p>
+                <p className="text-sm text-muted-foreground">{t("Aucune erreur répétée. Bravo à la classe !")}</p>
               ) : (
                 <ol className="grid grid-cols-1 gap-4">
                   {insights.errors.slice(0, 5).map((e, i) => (
@@ -111,20 +112,20 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
           {/* Conseil IA */}
           <Card className="border-navy bg-navy text-white">
             <CardHeader>
-              <CardTitle className="text-white">Conseil de l&apos;IA pour demain</CardTitle>
+              <CardTitle className="text-white">{t("Conseil de l'IA pour demain")}</CardTitle>
               <CardDescription className="text-blue-100/60">
                 {advice
-                  ? `${advice.source === "ia" ? "Généré par l'IA" : "Généré sans IA (aucune clé API)"} · ${formatDate(advice.createdAt, true)}`
-                  : "Pensa analyse les erreurs et vous dit quoi revoir."}
+                  ? `${advice.source === "ia" ? t("Généré par l'IA") : t("Généré sans IA (aucune clé API)")} · ${formatDate(advice.createdAt, true, intl)}`
+                  : t("Pensa analyse les erreurs et vous dit quoi revoir.")}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid flex-1 content-between gap-5">
               <p className="text-sm leading-relaxed whitespace-pre-line text-blue-50">
-                {advice ? advice.content : "Cliquez sur le bouton pour obtenir un conseil adapté à votre classe."}
+                {advice ? advice.content : t("Cliquez sur le bouton pour obtenir un conseil adapté à votre classe.")}
               </p>
               <Button onClick={generate} disabled={pending} className="w-full bg-white text-navy hover:bg-blue-50">
                 {pending && <Loader2Icon className="animate-spin" />}
-                {pending ? "Analyse en cours…" : advice ? "Nouveau conseil" : "Obtenir un conseil"}
+                {pending ? t("Analyse en cours…") : advice ? t("Nouveau conseil") : t("Obtenir un conseil")}
               </Button>
             </CardContent>
           </Card>
@@ -132,12 +133,12 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
           {/* Élèves à aider */}
           <Card className="xl:col-span-2">
             <CardHeader>
-              <CardTitle>Élèves qui ont besoin d&apos;aide</CardTitle>
-              <CardDescription>Beaucoup d&apos;indices utilisés ou peu de réussite.</CardDescription>
+              <CardTitle>{t("Élèves qui ont besoin d'aide")}</CardTitle>
+              <CardDescription>{t("Beaucoup d'indices utilisés ou peu de réussite.")}</CardDescription>
             </CardHeader>
             <CardContent>
               {insights.needHelp.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Personne n&apos;est en difficulté pour l&apos;instant.</p>
+                <p className="text-sm text-muted-foreground">{t("Personne n'est en difficulté pour l'instant.")}</p>
               ) : (
                 <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {insights.needHelp.slice(0, 8).map((s) => (
@@ -157,12 +158,12 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
           {/* Élèves autonomes */}
           <Card>
             <CardHeader>
-              <CardTitle>Élèves autonomes</CardTitle>
-              <CardDescription>Réussite sans (presque) aucun indice.</CardDescription>
+              <CardTitle>{t("Élèves autonomes")}</CardTitle>
+              <CardDescription>{t("Réussite sans (presque) aucun indice.")}</CardDescription>
             </CardHeader>
             <CardContent>
               {insights.autonomous.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Pas encore d&apos;élève autonome.</p>
+                <p className="text-sm text-muted-foreground">{t("Pas encore d'élève autonome.")}</p>
               ) : (
                 <ul className="grid grid-cols-1 divide-y divide-border">
                   {insights.autonomous.slice(0, 5).map((s) => (

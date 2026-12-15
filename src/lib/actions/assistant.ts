@@ -16,6 +16,9 @@ import { renderCoursePdf } from "@/lib/pdf";
 import { UPLOAD_DIR, ensureDir, safeFileName } from "@/lib/storage";
 import { fieldErrorsFrom, type FormState } from "@/lib/validation";
 import { getOwnedSubject } from "./subjects";
+import { getI18n, getT } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n/translate-core";
+import { translateClassText } from "@/lib/levels";
 
 export async function createDraftAction(formData: FormData) {
   const teacher = await requireTeacher();
@@ -49,17 +52,18 @@ export async function setDraftSubjectAction(draftId: string, subjectId: string) 
 }
 
 const publishSchema = z.object({
-  title: z.string().trim().min(2, "Le titre est obligatoire.").max(120),
+  title: z.string().trim().min(2, msg("Le titre est obligatoire.")).max(120),
   description: z.string().trim().max(500).optional(),
 });
 
 /** Publie un message de l'IA comme cours PDF dans une matière. */
 export async function publishPdfAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
+  const { t, intl } = await getI18n();
   const found = await getOwnedAssistantMessage(String(formData.get("messageId") ?? ""), teacher.id);
-  if (!found) return { error: "Message introuvable." };
+  if (!found) return { error: t("Message introuvable.") };
   const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
-  if (!subject) return { fieldErrors: { subjectId: "Choisissez une matière." } };
+  if (!subject) return { fieldErrors: { subjectId: t("Choisissez une matière.") } };
 
   const raw = { title: String(formData.get("title") ?? ""), description: String(formData.get("description") ?? "") || undefined };
   const values = { title: raw.title, description: raw.description ?? "", newChapter: String(formData.get("newChapter") ?? "") };
@@ -71,20 +75,21 @@ export async function publishPdfAction(_prev: FormState, formData: FormData): Pr
   let chapterId: string;
   if (chapterChoice === "__new__") {
     const name = values.newChapter.trim();
-    if (name.length < 2 || name.length > 120) return { fieldErrors: { newChapter: "Donnez un titre au nouveau chapitre." }, values };
+    if (name.length < 2 || name.length > 120) return { fieldErrors: { newChapter: t("Donnez un titre au nouveau chapitre.") }, values };
     chapterId = (await insertChapter(subject.id, name)).id;
   } else {
     const chapter = await getOwnedChapter(chapterChoice, teacher.id, subject.id);
-    if (!chapter) return { fieldErrors: { chapterId: "Choisissez un chapitre." }, values };
+    if (!chapter) return { fieldErrors: { chapterId: t("Choisissez un chapitre.") }, values };
     chapterId = chapter.id;
   }
 
   const pdf = await renderCoursePdf({
     title: parsed.data.title,
     subjectName: subject.name,
-    level: subject.level,
+    level: translateClassText(subject.level, t),
     teacherName: teacher.username,
     markdown: found.message.content,
+    intl,
   });
 
   const fileName = `${safeFileName(parsed.data.title).replace(/\.+$/, "")}.pdf`;
@@ -106,7 +111,7 @@ export async function publishPdfAction(_prev: FormState, formData: FormData): Pr
 
   revalidatePath(`/prof/matieres/${subject.id}`);
   revalidatePath("/prof");
-  return { ok: true, message: `Cours publié dans ${subject.name}.`, values: { subjectId: subject.id } };
+  return { ok: true, message: t("Cours publié dans {name}.", { name: subject.name }), values: { subjectId: subject.id } };
 }
 
 export type AssignmentPrepResult = { ok: true; draft: AssignmentDraft } | { ok: false; error: string };
@@ -114,15 +119,16 @@ export type AssignmentPrepResult = { ok: true; draft: AssignmentDraft } | { ok: 
 /** Prépare un devoir (exercices + réponses) à partir d'un message de l'IA. */
 export async function prepareAssignmentAction(messageId: string): Promise<AssignmentPrepResult> {
   const teacher = await requireTeacher();
-  if (!assistantEnabled()) return { ok: false, error: NO_KEY_MESSAGE };
+  const t = await getT();
+  if (!assistantEnabled()) return { ok: false, error: t(NO_KEY_MESSAGE) };
   const found = await getOwnedAssistantMessage(messageId, teacher.id);
-  if (!found) return { ok: false, error: "Message introuvable." };
+  if (!found) return { ok: false, error: t("Message introuvable.") };
   try {
     const draft = await extractAssignment(found.message.content);
-    if (!draft || draft.exercises.length === 0) return { ok: false, error: "L'IA n'a pas trouvé d'exercices dans ce message." };
+    if (!draft || draft.exercises.length === 0) return { ok: false, error: t("L'IA n'a pas trouvé d'exercices dans ce message.") };
     return { ok: true, draft };
   } catch (e) {
     console.error("[assistant] devoir", e);
-    return { ok: false, error: friendlyError(e) };
+    return { ok: false, error: friendlyError(e, t) };
   }
 }

@@ -6,12 +6,16 @@ import { getClassOptions } from "@/lib/school";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { PageHeader } from "@/components/prof/page-parts";
 import { SubjectCodeChip } from "@/components/copy-button";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Mes matières" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("Mes matières") };
+}
 
 export default async function SubjectsPage({ searchParams }: { searchParams: Promise<{ classe?: string }> }) {
   const teacher = await requireTeacher();
   const { classe } = await searchParams;
+  const t = await getT();
   const [allSubjects, classOptions] = await Promise.all([getSubjectSummaries(teacher.id), getClassOptions(teacher.id)]);
   const allClasses = classOptions.flatMap((g) => g.options);
   const current = allClasses.find((c) => c.id === classe);
@@ -20,13 +24,17 @@ export default async function SubjectsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="grid grid-cols-1 gap-8">
       <PageHeader
-        title="Mes matières"
-        description={`${subjects.length} matière(s)${current ? ` dans la classe « ${current.label} »` : ""}. Cliquez sur une matière pour gérer ses cours, devoirs et élèves.`}
+        title={t("Mes matières")}
+        description={`${
+          current
+            ? t("{n} matière(s) dans la classe « {name} ».", { n: subjects.length, name: current.label })
+            : t("{n} matière(s).", { n: subjects.length })
+        } ${t("Cliquez sur une matière pour gérer ses cours, devoirs et élèves.")}`}
       />
 
       {allClasses.length > 0 && (
-        <nav className="-mt-3 flex flex-wrap gap-2" aria-label="Filtrer par classe">
-          {[{ id: "", label: "Toutes les classes" }, ...allClasses].map((c) => {
+        <nav className="-mt-3 flex flex-wrap gap-2" aria-label={t("Filtrer par classe")}>
+          {[{ id: "", label: t("Toutes les classes") }, ...allClasses].map((c) => {
             const active = (current?.id ?? "") === c.id;
             return (
               <Link
@@ -69,14 +77,14 @@ export default async function SubjectsPage({ searchParams }: { searchParams: Pro
 
               <dl className="mt-5 grid grid-cols-4 divide-x divide-border rounded-lg border border-border">
                 {[
-                  [s.students, "élèves"],
-                  [s.chapters, "chapitres"],
-                  [s.resources, "cours"],
-                  [s.assignments, "devoirs"],
+                  [s.students, t("élèves")],
+                  [s.chapters, t("chapitres")],
+                  [s.resources, t("cours")],
+                  [s.assignments, t("devoirs")],
                 ].map(([n, l]) => (
-                  <div key={l} className="px-3 py-2.5">
+                  <div key={l} className="min-w-0 px-2 py-2.5 sm:px-3">
                     <dd className="text-lg font-semibold text-navy tabular-nums">{n}</dd>
-                    <dt className="text-xs text-muted-foreground">{l}</dt>
+                    <dt className="truncate text-xs text-muted-foreground">{l}</dt>
                   </div>
                 ))}
               </dl>
@@ -84,7 +92,7 @@ export default async function SubjectsPage({ searchParams }: { searchParams: Pro
               <div className="relative z-10 mt-5 flex items-center justify-between gap-2">
                 <SubjectCodeChip code={s.code} />
                 <span className="text-sm font-medium text-muted-foreground transition-colors group-hover:text-primary">
-                  Ouvrir
+                  {t("Ouvrir")}
                 </span>
               </div>
             </div>
@@ -95,7 +103,7 @@ export default async function SubjectsPage({ searchParams }: { searchParams: Pro
           classOptions={classOptions}
           trigger={
             <button className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-transparent text-center transition hover:border-primary hover:bg-white">
-              <span className="text-sm font-semibold text-navy">Nouvelle matière</span>
+              <span className="text-sm font-semibold text-navy">{t("Nouvelle matière")}</span>
             </button>
           }
         />

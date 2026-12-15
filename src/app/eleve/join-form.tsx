@@ -7,11 +7,14 @@ import { FormAlert } from "@/components/form-field";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import type { FormState } from "@/lib/validation";
+import { useT } from "@/lib/i18n/client";
 
 export function JoinForm() {
   const [state, action] = useActionState<FormState, FormData>(joinSubjectAction, {});
+  const t = useT();
   useEffect(() => {
-    if (state.ok) toast.success(state.message);
+    if (state.ok) toast.success(t(state.message ?? ""));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toast once per result, not when the language changes
   }, [state]);
   return (
     <form action={action} className="grid grid-cols-1 gap-3" noValidate>
@@ -25,11 +28,11 @@ export function JoinForm() {
           aria-invalid={!!state.fieldErrors?.code}
           autoComplete="off"
         />
-        <SubmitButton pendingText="Vérification…" className="h-10 sm:w-36">
-          Rejoindre
+        <SubmitButton pendingText={t("Vérification…")} className="h-10 sm:w-36">
+          {t("Rejoindre")}
         </SubmitButton>
       </div>
-      {state.fieldErrors?.code && <p className="text-xs font-medium text-destructive">{state.fieldErrors.code}</p>}
+      {state.fieldErrors?.code && <p className="text-xs font-medium text-destructive">{t(state.fieldErrors.code)}</p>}
     </form>
   );
 }

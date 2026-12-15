@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useT } from "@/lib/i18n/client";
 
 /** `code` = code court de la matière (ex. MAT482), `name` = vrai nom affiché au survol / au clic. */
 type Row = {
@@ -23,8 +24,9 @@ type Row = {
 const MIN_GROUP_WIDTH = 72;
 
 export function SubjectsChart({ data }: { data: Row[] }) {
+  const t = useT();
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto" dir="ltr">
       <div
         className="h-72"
         style={{ minWidth: Math.max(280, data.length * MIN_GROUP_WIDTH) }}
@@ -79,21 +81,21 @@ export function SubjectsChart({ data }: { data: Row[] }) {
             />
             <Bar
               dataKey="students"
-              name="Élèves"
+              name={t("Élèves")}
               fill="#0F1B3D"
               radius={[4, 4, 0, 0]}
               maxBarSize={32}
             />
             <Bar
               dataKey="resources"
-              name="Cours"
+              name={t("Cours")}
               fill="#2563EB"
               radius={[4, 4, 0, 0]}
               maxBarSize={32}
             />
             <Bar
               dataKey="assignments"
-              name="Devoirs"
+              name={t("Devoirs")}
               fill="#60A5FA"
               radius={[4, 4, 0, 0]}
               maxBarSize={32}
@@ -106,6 +108,7 @@ export function SubjectsChart({ data }: { data: Row[] }) {
 }
 
 export function ChartLegend() {
+  const t = useT();
   return (
     <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
       {[
@@ -115,7 +118,7 @@ export function ChartLegend() {
       ].map(([c, l]) => (
         <span key={l} className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-[2px]" style={{ background: c }} />{" "}
-          {l}
+          {t(l)}
         </span>
       ))}
     </div>

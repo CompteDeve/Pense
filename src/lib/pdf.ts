@@ -28,6 +28,85 @@ function decode(s: string) {
     .replace(/&#39;/g, "'");
 }
 
+/* ---------- Texte arabe (droite à gauche) ----------
+ * pdfkit relie bien les lettres arabes (fontkit), mais place les mots de gauche à droite.
+ * Pour un texte arabe, on coupe nous-mêmes les lignes, puis on remet les mots dans l'ordre
+ * visuel (algorithme bidi simplifié : les suites latines / chiffres gardent leur ordre). */
+const ARABIC = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const LATIN = /[A-Za-z0-9\u00C0-\u024F]/;
+
+export function hasRtl(s: string) {
+  return ARABIC.test(s);
+}
+
+function visualOrder(words: string[]) {
+  const kind = (w: string) => (ARABIC.test(w) ? "R" : LATIN.test(w) ? "L" : "N");
+  const groups: string[][] = [];
+  let i = 0;
+  while (i < words.length) {
+    if (kind(words[i]) === "L") {
+      // une suite latine : on garde son ordre (avec les signes neutres entre deux mots latins)
+      let j = i + 1;
+      let end = i;
+      while (j < words.length && kind(words[j]) !== "R") {
+        if (kind(words[j]) === "L") end = j;
+        j++;
+      }
+      const run = words.slice(i, end + 1);
+      // le point final après un nombre (« 11. ») appartient à la phrase arabe : il va à gauche du nombre
+      const m = /^(.*[A-Za-z0-9\u00C0-\u024F])([.,:;!?\u060C\u061B]+)$/.exec(run[run.length - 1]);
+      if (m) {
+        run[run.length - 1] = m[1];
+        groups.push(run, [m[2]]);
+      } else groups.push(run);
+      i = end + 1;
+    } else {
+      groups.push([words[i]]);
+      i++;
+    }
+  }
+  return groups.reverse().flat();
+}
+
+function rtlLines(doc: Doc, text: string, width: number) {
+  const lines: string[][] = [];
+  for (const para of text.split("\n")) {
+    const words = para.split(/\s+/).filter(Boolean);
+    let line: string[] = [];
+    for (const w of words) {
+      const next = [...line, w];
+      if (line.length && doc.widthOfString(next.join(" ")) > width) {
+        lines.push(visualOrder(line));
+        line = [w];
+      } else line = next;
+    }
+    lines.push(visualOrder(line));
+  }
+  return lines;
+}
+
+function rtlHeight(doc: Doc, text: string, width: number, gap = 2) {
+  return rtlLines(doc, text, width).length * (doc.currentLineHeight(true) + gap);
+}
+
+/** Écrit un texte arabe aligné à droite dans la zone [x, x + width], à partir de doc.y.
+ *  Chaque mot est placé à part : pdfkit déplace les espaces autour des mots arabes. */
+function writeRtl(doc: Doc, text: string, x: number, width: number, gap = 2) {
+  const space = doc.widthOfString(" ");
+  for (const words of rtlLines(doc, text, width)) {
+    ensureSpace(doc, doc.currentLineHeight(true) + gap);
+    const y = doc.y;
+    const widths = words.map((w) => doc.widthOfString(w));
+    let cx = x + width - (widths.reduce((a, b) => a + b, 0) + space * Math.max(0, words.length - 1));
+    words.forEach((w, i) => {
+      doc.text(w, cx, y, { lineBreak: false });
+      cx += widths[i] + space;
+    });
+    doc.x = x;
+    doc.y = y + doc.currentLineHeight(true) + gap;
+  }
+}
+
 /** Aplati les éléments en ligne (gras, code, liens…) en morceaux de texte stylés. */
 function flatten(tokens: Token[] | undefined, style: Style = {}): { text: string; style: Style }[] {
   const out: { text: string; style: Style }[] = [];
@@ -67,6 +146,14 @@ function flatten(tokens: Token[] | undefined, style: Style = {}): { text: string
 
 function writeRuns(doc: Doc, runs: { text: string; style: Style }[], size: number, opts: PDFKit.Mixins.TextOptions = {}, baseColor = TEXT) {
   if (runs.length === 0) return;
+  const plain = runs.map((r) => r.text).join("");
+  if (hasRtl(plain)) {
+    const bold = runs.every((r) => r.style.bold || !r.text.trim());
+    doc.font(bold ? FONTS.bold : FONTS.regular).fontSize(size).fillColor(baseColor);
+    const width = opts.width ?? doc.page.width - doc.page.margins.right - doc.x;
+    writeRtl(doc, plain, doc.x, width);
+    return;
+  }
   runs.forEach((r, i) => {
     doc
       .font(r.style.mono ? FONTS.mono : r.style.bold ? FONTS.bold : FONTS.regular)
@@ -86,22 +173,28 @@ function renderTable(doc: Doc, t: Tokens.Table) {
   const cols = t.header.length || 1;
   const colW = width / cols;
   const pad = 5;
+  const cellText = (c: Tokens.TableCell) => flatten(c.tokens).map((r) => r.text).join("");
+  // tableau arabe : la première colonne est à droite
+  const rtlTable = [t.header, ...t.rows].some((r) => r.some((c) => hasRtl(cellText(c))));
 
   const row = (cells: Tokens.TableCell[], header: boolean) => {
     const heights = cells.map((c) => {
       doc.font(header ? FONTS.bold : FONTS.regular).fontSize(9.5);
-      return doc.heightOfString(flatten(c.tokens).map((r) => r.text).join(""), { width: colW - pad * 2 }) + pad * 2;
+      const text = flatten(c.tokens).map((r) => r.text).join("");
+      return (hasRtl(text) ? rtlHeight(doc, text, colW - pad * 2) : doc.heightOfString(text, { width: colW - pad * 2 })) + pad * 2;
     });
     const h = Math.max(...heights, 18);
     ensureSpace(doc, h);
     const y = doc.y;
     if (header) doc.rect(left, y, width, h).fill("#F1F5F9");
     cells.forEach((c, i) => {
-      doc
-        .font(header ? FONTS.bold : FONTS.regular)
-        .fontSize(9.5)
-        .fillColor(header ? NAVY : TEXT)
-        .text(flatten(c.tokens).map((r) => r.text).join(""), left + i * colW + pad, y + pad, { width: colW - pad * 2 });
+      const text = cellText(c);
+      const x = left + (rtlTable ? cols - 1 - i : i) * colW + pad;
+      doc.font(header ? FONTS.bold : FONTS.regular).fontSize(9.5).fillColor(header ? NAVY : TEXT);
+      if (rtlTable) {
+        doc.y = y + pad;
+        writeRtl(doc, text, x, colW - pad * 2);
+      } else doc.text(text, x, y + pad, { width: colW - pad * 2 });
     });
     doc.moveTo(left, y + h).lineTo(left + width, y + h).strokeColor(LINE).lineWidth(0.7).stroke();
     doc.x = left;
@@ -129,10 +222,18 @@ function renderList(doc: Doc, list: Tokens.List, depth = 0) {
     const prefix = item.task ? (item.checked ? "[x] " : "[ ] ") : "";
     ensureSpace(doc, 16);
     const y = doc.y;
-    doc.font(list.ordered ? FONTS.bold : FONTS.regular).fontSize(10.5).fillColor(list.ordered ? NAVY : BLUE).text(marker, left, y, { width: 16 });
-    doc.x = left + 16;
+    const runs = [{ text: prefix, style: {} }, ...flatten(inline)].filter((r) => r.text);
+    const rtl = hasRtl(runs.map((r) => r.text).join(""));
+    // en arabe, la puce est à droite et le texte à sa gauche
+    const rightEdge = doc.page.width - doc.page.margins.right - depth * 16;
+    doc
+      .font(list.ordered ? FONTS.bold : FONTS.regular)
+      .fontSize(10.5)
+      .fillColor(list.ordered ? NAVY : BLUE)
+      .text(rtl && list.ordered ? `.${start + i}` : marker, rtl ? rightEdge - 16 : left, y, { width: 16, align: rtl ? "right" : "left" });
+    doc.x = rtl ? doc.page.margins.left : left + 16;
     doc.y = y;
-    writeRuns(doc, [{ text: prefix, style: {} }, ...flatten(inline)].filter((r) => r.text), 10.5, { width });
+    writeRuns(doc, runs, 10.5, { width: rtl ? rightEdge - 16 - doc.page.margins.left - 4 : width });
     doc.x = doc.page.margins.left;
     doc.y = Math.max(doc.y, y) + 3;
     nested.forEach((n) => renderList(doc, n, depth + 1));
@@ -154,7 +255,8 @@ function renderTokens(doc: Doc, tokens: Token[]) {
         writeRuns(doc, flatten(h.tokens, { bold: true }), size, { width }, NAVY);
         if (h.depth === 2) {
           const y = doc.y + 2;
-          doc.moveTo(left, y).lineTo(left + 40, y).strokeColor(BLUE).lineWidth(1.5).stroke();
+          const x0 = hasRtl(h.text) ? left + width - 40 : left;
+          doc.moveTo(x0, y).lineTo(x0 + 40, y).strokeColor(BLUE).lineWidth(1.5).stroke();
           doc.y = y + 4;
         }
         doc.moveDown(0.35);
@@ -174,12 +276,17 @@ function renderTokens(doc: Doc, tokens: Token[]) {
         const q = t as Tokens.Blockquote;
         const text = q.tokens.map((x) => ("text" in x ? decode(String(x.text)) : "")).join("\n");
         doc.font(FONTS.regular).fontSize(10.5);
-        const h = doc.heightOfString(text, { width: width - 16 }) + 12;
+        const rtl = hasRtl(text);
+        const h = (rtl ? rtlHeight(doc, text, width - 16) : doc.heightOfString(text, { width: width - 16 })) + 12;
         ensureSpace(doc, h);
         const y = doc.y;
         doc.rect(left, y, width, h).fill("#EFF6FF");
-        doc.rect(left, y, 2.5, h).fill(BLUE);
-        doc.fillColor(NAVY).text(text, left + 12, y + 6, { width: width - 16, lineGap: 2 });
+        doc.rect(rtl ? left + width - 2.5 : left, y, 2.5, h).fill(BLUE);
+        doc.fillColor(NAVY);
+        if (rtl) {
+          doc.y = y + 6;
+          writeRtl(doc, text, left + 4, width - 16);
+        } else doc.text(text, left + 12, y + 6, { width: width - 16, lineGap: 2 });
         doc.x = left;
         doc.y = y + h + 8;
         break;
@@ -210,7 +317,9 @@ function renderTokens(doc: Doc, tokens: Token[]) {
         break;
       default:
         if ("text" in t && typeof t.text === "string" && t.text.trim()) {
-          doc.font(FONTS.regular).fontSize(10.5).fillColor(TEXT).text(decode(t.text), { width });
+          doc.font(FONTS.regular).fontSize(10.5).fillColor(TEXT);
+          if (hasRtl(t.text)) writeRtl(doc, decode(t.text), left, width);
+          else doc.text(decode(t.text), { width });
           doc.moveDown(0.5);
         }
     }
@@ -223,6 +332,8 @@ export type CoursePdfInput = {
   level: string;
   teacherName: string;
   markdown: string;
+  /** Locale des dates (ex. fr-FR). */
+  intl?: string;
 };
 
 /** Crée un PDF propre à partir du Markdown écrit avec l'assistant. */
@@ -245,15 +356,21 @@ export function renderCoursePdf(input: CoursePdfInput): Promise<Buffer> {
 
     // En-tête
     doc.rect(0, 0, doc.page.width, 6).fill(BLUE);
-    doc.font(FONTS.bold).fontSize(9).fillColor(BLUE).text(`${input.subjectName.toUpperCase()} · ${input.level}`, left, 40, { width, characterSpacing: 0.5 });
+    const kicker = `${input.subjectName.toUpperCase()} · ${input.level}`;
+    const byline = `${input.teacherName} · ${new Intl.DateTimeFormat(input.intl ?? "fr-FR", { dateStyle: "long" }).format(new Date())}`;
+    doc.font(FONTS.bold).fontSize(9).fillColor(BLUE);
+    if (hasRtl(kicker)) {
+      doc.y = 40;
+      writeRtl(doc, kicker, left, width);
+    } else doc.text(kicker, left, 40, { width, characterSpacing: 0.5 });
     doc.moveDown(0.3);
-    doc.font(FONTS.bold).fontSize(22).fillColor(NAVY).text(input.title, { width, lineGap: 2 });
+    doc.font(FONTS.bold).fontSize(22).fillColor(NAVY);
+    if (hasRtl(input.title)) writeRtl(doc, input.title, left, width);
+    else doc.text(input.title, { width, lineGap: 2 });
     doc.moveDown(0.2);
-    doc
-      .font(FONTS.regular)
-      .fontSize(9.5)
-      .fillColor(MUTED)
-      .text(`${input.teacherName} · ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date())}`, { width });
+    doc.font(FONTS.regular).fontSize(9.5).fillColor(MUTED);
+    if (hasRtl(byline)) writeRtl(doc, byline, left, width);
+    else doc.text(byline, { width });
     const y = doc.y + 10;
     doc.moveTo(left, y).lineTo(left + width, y).strokeColor(LINE).lineWidth(0.8).stroke();
     doc.y = y + 14;

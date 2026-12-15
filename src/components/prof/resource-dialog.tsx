@@ -14,6 +14,8 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { cn, formatBytes } from "@/lib/utils";
 import type { FormState } from "@/lib/validation";
+import { useT } from "@/lib/i18n/client";
+import { msg } from "@/lib/i18n/translate-core";
 
 const ACCEPT = ".pdf,.doc,.docx,.odt,.ppt,.pptx,.odp,.xls,.xlsx,.ods,.txt,.md,.csv,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.mov,.mp3,.wav,.m4a,.zip";
 
@@ -32,22 +34,23 @@ export function ResourceDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"file" | "link">("file");
+  const t = useT();
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger ?? <Button>Ajouter un cours</Button>}</DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button>{t("Ajouter un cours")}</Button>}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Ajouter un cours</DialogTitle>
+          <DialogTitle>{t("Ajouter un cours")}</DialogTitle>
           <DialogDescription>
-            Chapitre « {chapterTitle} ». Déposez un fichier (PDF, Word, PowerPoint, vidéo…) ou ajoutez un lien.
+            {t("Chapitre « {title} ». Déposez un fichier (PDF, Word, PowerPoint, vidéo…) ou ajoutez un lien.", { title: chapterTitle })}
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist">
           {(
             [
-              ["file", "Fichier"],
-              ["link", "Lien"],
+              ["file", msg("Fichier")],
+              ["link", msg("Lien")],
             ] as const
           ).map(([m, label]) => (
             <button
@@ -61,7 +64,7 @@ export function ResourceDialog({
                 mode === m ? "bg-white text-navy shadow-sm" : "text-muted-foreground hover:text-navy",
               )}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -84,12 +87,13 @@ function FileForm({ subjectId, chapterId, maxMb, onDone }: { subjectId: string; 
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const t = useT();
 
   function pick(f: File | undefined) {
     if (!f) return;
     setError(null);
     if (f.size > maxMb * 1024 * 1024) {
-      setError(`Fichier trop lourd (${formatBytes(f.size)}). Maximum : ${maxMb} Mo.`);
+      setError(t("Fichier trop lourd ({size}). Maximum : {max} Mo.", { size: formatBytes(f.size, t), max: maxMb }));
       return;
     }
     setFile(f);
@@ -98,8 +102,8 @@ function FileForm({ subjectId, chapterId, maxMb, onDone }: { subjectId: string; 
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return setError("Choisissez un fichier.");
-    if (title.trim().length < 2) return setError("Le titre est obligatoire.");
+    if (!file) return setError(t("Choisissez un fichier."));
+    if (title.trim().length < 2) return setError(t("Le titre est obligatoire."));
     const data = new FormData();
     data.set("file", file);
     data.set("chapterId", chapterId);
@@ -112,20 +116,20 @@ function FileForm({ subjectId, chapterId, maxMb, onDone }: { subjectId: string; 
     xhr.onload = () => {
       setProgress(null);
       if (xhr.status >= 200 && xhr.status < 300) {
-        toast.success("Cours ajouté !");
+        toast.success(t("Cours ajouté !"));
         onDone();
         router.refresh();
       } else {
-        let msg = "Le dépôt a échoué.";
+        let message = t("Le dépôt a échoué.");
         try {
-          msg = JSON.parse(xhr.responseText).error ?? msg;
+          message = JSON.parse(xhr.responseText).error ?? message;
         } catch {}
-        setError(msg);
+        setError(message);
       }
     };
     xhr.onerror = () => {
       setProgress(null);
-      setError("Problème de connexion pendant le dépôt.");
+      setError(t("Problème de connexion pendant le dépôt."));
     };
     setProgress(0);
     xhr.send(data);
@@ -153,8 +157,8 @@ function FileForm({ subjectId, chapterId, maxMb, onDone }: { subjectId: string; 
             dragging ? "border-primary bg-secondary" : "border-input hover:border-primary hover:bg-secondary/40",
           )}
         >
-          <span className="text-sm font-semibold text-navy">Glissez un fichier ici ou cliquez</span>
-          <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP · max {maxMb} Mo</span>
+          <span className="text-sm font-semibold text-navy">{t("Glissez un fichier ici ou cliquez")}</span>
+          <span className="text-xs text-muted-foreground">{t("PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP · max {max} Mo", { max: maxMb })}</span>
         </button>
       ) : (
         <div className="flex items-center gap-3 rounded-lg border border-border bg-muted p-3">
@@ -163,32 +167,32 @@ function FileForm({ subjectId, chapterId, maxMb, onDone }: { subjectId: string; 
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-navy">{file.name}</p>
-            <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
+            <p className="text-xs text-muted-foreground">{formatBytes(file.size, t)}</p>
           </div>
           {progress === null && (
-            <Button type="button" variant="ghost" size="icon" onClick={() => setFile(null)} aria-label="Retirer le fichier">
+            <Button type="button" variant="ghost" size="icon" onClick={() => setFile(null)} aria-label={t("Retirer le fichier")}>
               <XIcon />
             </Button>
           )}
         </div>
       )}
       <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
-      <FormField label="Titre du cours" htmlFor="res-title" required>
-        <Input id="res-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Chapitre 3 — Les équations" />
+      <FormField label={t("Titre du cours")} htmlFor="res-title" required>
+        <Input id="res-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("Chapitre 3 — Les équations")} />
       </FormField>
-      <FormField label="Description" htmlFor="res-desc" hint="Facultatif.">
-        <Textarea id="res-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="À lire avant le devoir de jeudi." />
+      <FormField label={t("Description")} htmlFor="res-desc" hint={t("Facultatif.")}>
+        <Textarea id="res-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("À lire avant le devoir de jeudi.")} />
       </FormField>
       {progress !== null && (
         <div className="grid grid-cols-1 gap-1.5">
           <Progress value={progress} />
-          <p className="text-right text-xs text-muted-foreground tabular-nums">{progress} %</p>
+          <p className="text-end text-xs text-muted-foreground tabular-nums">{progress} %</p>
         </div>
       )}
       <DialogFooter>
         <Button type="submit" disabled={progress !== null}>
           {progress !== null && <Loader2Icon className="animate-spin" />}
-          {progress !== null ? "Dépôt en cours…" : "Déposer le cours"}
+          {progress !== null ? t("Dépôt en cours…") : t("Déposer le cours")}
         </Button>
       </DialogFooter>
     </form>
@@ -196,10 +200,11 @@ function FileForm({ subjectId, chapterId, maxMb, onDone }: { subjectId: string; 
 }
 
 function LinkForm({ subjectId, chapterId, onDone }: { subjectId: string; chapterId: string; onDone: () => void }) {
+  const t = useT();
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
     const result = await addLinkResourceAction(prev, formData);
     if (result.ok) {
-      toast.success(result.message ?? "Lien ajouté.");
+      toast.success(t(result.message ?? "Lien ajouté."));
       onDone();
     }
     return result;
@@ -211,18 +216,18 @@ function LinkForm({ subjectId, chapterId, onDone }: { subjectId: string; chapter
       {state.error && <FormAlert>{state.error}</FormAlert>}
       <input type="hidden" name="subjectId" value={subjectId} />
       <input type="hidden" name="chapterId" value={chapterId} />
-      <FormField label="Lien" htmlFor="url" required error={fe.url} hint="Vidéo YouTube, site, document en ligne…">
+      <FormField label={t("Lien")} htmlFor="url" required error={fe.url} hint={t("Vidéo YouTube, site, document en ligne…")}>
         <Input id="url" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" defaultValue={state.values?.url} aria-invalid={!!fe.url} />
       </FormField>
-      <FormField label="Titre" htmlFor="link-title" required error={fe.title}>
-        <Input id="link-title" name="title" placeholder="Vidéo : résoudre une équation" defaultValue={state.values?.title} aria-invalid={!!fe.title} />
+      <FormField label={t("Titre")} htmlFor="link-title" required error={fe.title}>
+        <Input id="link-title" name="title" placeholder={t("Vidéo : résoudre une équation")} defaultValue={state.values?.title} aria-invalid={!!fe.title} />
       </FormField>
-      <FormField label="Description" htmlFor="link-desc" hint="Facultatif.">
+      <FormField label={t("Description")} htmlFor="link-desc" hint={t("Facultatif.")}>
         <Textarea id="link-desc" name="description" rows={2} defaultValue={state.values?.description} />
       </FormField>
       <DialogFooter>
-        <SubmitButton pendingText="Ajout…">
-          Ajouter le lien
+        <SubmitButton pendingText={t("Ajout…")}>
+          {t("Ajouter le lien")}
         </SubmitButton>
       </DialogFooter>
     </form>

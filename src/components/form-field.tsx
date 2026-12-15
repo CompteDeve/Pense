@@ -1,5 +1,8 @@
+"use client";
+
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 export function FormField({
   label,
@@ -20,6 +23,8 @@ export function FormField({
   children: React.ReactNode;
   aside?: React.ReactNode;
 }) {
+  // Les messages d'erreur du serveur sont en français : on les traduit ici
+  const t = useT();
   return (
     <div className={cn("grid gap-2", className)}>
       <div className="flex items-center justify-between gap-2">
@@ -32,7 +37,7 @@ export function FormField({
       {children}
       {error ? (
         <p className="text-xs font-medium text-destructive" role="alert">
-          {error}
+          {t(error)}
         </p>
       ) : hint ? (
         <p className="text-xs text-muted-foreground">{hint}</p>
@@ -42,6 +47,7 @@ export function FormField({
 }
 
 export function FormAlert({ children, tone = "error" }: { children: React.ReactNode; tone?: "error" | "success" | "info" }) {
+  const t = useT();
   return (
     <div
       role="status"
@@ -52,7 +58,7 @@ export function FormAlert({ children, tone = "error" }: { children: React.ReactN
         tone === "info" && "border-blue-200 bg-secondary text-accent-foreground",
       )}
     >
-      {children}
+      {typeof children === "string" ? t(children) : children}
     </div>
   );
 }

@@ -14,9 +14,9 @@ export function initials(name: string) {
     .join("");
 }
 
-export function formatDate(d: Date | string, withTime = false) {
+export function formatDate(d: Date | string, withTime = false, intl = "fr-FR") {
   const date = typeof d === "string" ? new Date(d) : d;
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(intl, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -24,8 +24,9 @@ export function formatDate(d: Date | string, withTime = false) {
   }).format(date);
 }
 
-export function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} Ko`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+/** Taille lisible ; t traduit les unités (o, Ko, Mo). */
+export function formatBytes(bytes: number, t: (k: string) => string = (k) => k) {
+  if (bytes < 1024) return `${bytes} ${t("o")}`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} ${t("Ko")}`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} ${t("Mo")}`;
 }

@@ -2,6 +2,7 @@
 
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 /** Zone d'écriture façon ChatGPT : texte, options à gauche, bouton rond à droite. */
 export function Composer({
@@ -27,6 +28,7 @@ export function Composer({
   autoFocus?: boolean;
   className?: string;
 }) {
+  const t = useT();
   function grow() {
     const el = inputRef.current;
     if (!el) return;
@@ -42,7 +44,7 @@ export function Composer({
       )}
     >
       <label htmlFor="chat-input" className="sr-only">
-        Votre message
+        {t("Votre message")}
       </label>
       <textarea
         id="chat-input"
@@ -67,7 +69,7 @@ export function Composer({
           <button
             type="button"
             onClick={onStop}
-            aria-label="Arrêter la réponse"
+            aria-label={t("Arrêter la réponse")}
             className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-navy text-white transition hover:bg-navy/90"
           >
             <SquareIcon className="size-3.5 fill-current" />
@@ -76,7 +78,7 @@ export function Composer({
           <button
             type="submit"
             disabled={disabled}
-            aria-label="Envoyer"
+            aria-label={t("Envoyer")}
             className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowUpIcon className="size-4.5" />
@@ -99,15 +101,16 @@ export function SubjectPill({
   onChange?: (v: string) => void;
   name?: string;
 }) {
+  const t = useT();
   return (
     <select
-      aria-label="Matière"
+      aria-label={t("Matière")}
       name={name}
       value={value}
       onChange={(e) => onChange?.(e.target.value)}
       className="h-8 max-w-56 cursor-pointer truncate rounded-full border border-border bg-muted/60 px-3 text-xs font-medium text-navy outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      <option value="">Sans matière</option>
+      <option value="">{t("Sans matière")}</option>
       {subjects.map((s) => (
         <option key={s.id} value={s.id}>
           {s.name} — {s.level}

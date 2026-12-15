@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import type { FormState } from "@/lib/validation";
+import { useT } from "@/lib/i18n/client";
 
 export function LoginForm({
   resetDone,
@@ -19,19 +20,20 @@ export function LoginForm({
   defaultIdentifier?: string;
 }) {
   const [state, action] = useActionState<FormState, FormData>(loginAction, {});
+  const t = useT();
   // Après l'inscription, l'e-mail est rempli et ne peut pas être modifié.
   const lockedEmail = signedUp && defaultIdentifier ? defaultIdentifier : undefined;
   return (
     <form action={action} className="mt-8 grid gap-4" noValidate>
       {resetDone && !state.error && (
-        <FormAlert tone="success">Mot de passe changé ! Vous pouvez vous connecter.</FormAlert>
+        <FormAlert tone="success">{t("Mot de passe changé ! Vous pouvez vous connecter.")}</FormAlert>
       )}
       {signedUp && !state.error && (
-        <FormAlert tone="success">Compte créé ! Connectez-vous avec votre e-mail et votre mot de passe.</FormAlert>
+        <FormAlert tone="success">{t("Compte créé ! Connectez-vous avec votre e-mail et votre mot de passe.")}</FormAlert>
       )}
       {state.error && <FormAlert>{state.error}</FormAlert>}
       <FormField
-        label={lockedEmail ? "E-mail" : "E-mail ou nom d'utilisateur"}
+        label={lockedEmail ? t("E-mail") : t("E-mail ou nom d'utilisateur")}
         htmlFor="identifier"
         error={state.fieldErrors?.identifier}
       >
@@ -50,7 +52,7 @@ export function LoginForm({
             id="identifier"
             name="identifier"
             autoComplete="username"
-            placeholder="prof@ecole.fr"
+            placeholder={t("prof@ecole.fr")}
             defaultValue={state.values?.identifier ?? defaultIdentifier}
             aria-invalid={!!state.fieldErrors?.identifier}
             autoFocus
@@ -58,12 +60,12 @@ export function LoginForm({
         )}
       </FormField>
       <FormField
-        label="Mot de passe"
+        label={t("Mot de passe")}
         htmlFor="password"
         error={state.fieldErrors?.password}
         aside={
           <Link href="/mot-de-passe-oublie" className="text-xs font-semibold text-primary hover:underline">
-            Mot de passe oublié ?
+            {t("Mot de passe oublié ?")}
           </Link>
         }
       >
@@ -76,13 +78,13 @@ export function LoginForm({
           autoFocus={!!lockedEmail}
         />
       </FormField>
-      <SubmitButton size="lg" className="mt-2 w-full" pendingText="Connexion…">
-        Se connecter
+      <SubmitButton size="lg" className="mt-2 w-full" pendingText={t("Connexion…")}>
+        {t("Se connecter")}
       </SubmitButton>
       <p className="text-center text-sm text-muted-foreground">
-        Pas encore de compte ?{" "}
+        {t("Pas encore de compte ?")}{" "}
         <Link href="/inscription" className="font-semibold text-primary hover:underline">
-          Créer un compte
+          {t("Créer un compte")}
         </Link>
       </p>
     </form>

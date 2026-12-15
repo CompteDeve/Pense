@@ -8,6 +8,9 @@ import { requireTeacher } from "@/lib/auth/session";
 import { LEVEL_KINDS, LEVELS, OTHER_GRADE, classLabel } from "@/lib/levels";
 import { getOwnedClass, getOwnedLevel } from "@/lib/school";
 import type { FormState } from "@/lib/validation";
+import { msg } from "@/lib/i18n/translate-core";
+import { getT } from "@/lib/i18n/server";
+import { translateClassText } from "@/lib/levels";
 
 function refresh() {
   revalidatePath("/prof", "layout");
@@ -16,17 +19,18 @@ function refresh() {
 export async function createLevelAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
   const kind = z.enum(LEVEL_KINDS).safeParse(formData.get("kind"));
-  if (!kind.success) return { fieldErrors: { kind: "Choisissez un niveau." } };
+  if (!kind.success) return { fieldErrors: { kind: msg("Choisissez un niveau.") } };
 
   const inserted = await db
     .insert(schema.levels)
     .values({ teacherId: teacher.id, kind: kind.data })
     .onConflictDoNothing()
     .returning({ id: schema.levels.id });
-  if (!inserted.length) return { fieldErrors: { kind: `Le ${LEVELS[kind.data].label} existe déjà.` } };
+  if (!inserted.length) return { fieldErrors: { kind: (await getT())("{level} existe déjà.", { level: (await getT())(LEVELS[kind.data].label) }) } };
 
   refresh();
-  return { ok: true, message: `${LEVELS[kind.data].label} créé.` };
+  const t = await getT();
+  return { ok: true, message: t("{level} créé.", { level: t(LEVELS[kind.data].label) }) };
 }
 
 export async function deleteLevelAction(formData: FormData) {
@@ -41,7 +45,7 @@ export async function deleteLevelAction(formData: FormData) {
 export async function createClassAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
   const level = await getOwnedLevel(String(formData.get("levelId") ?? ""), teacher.id);
-  if (!level) return { error: "Niveau introuvable." };
+  if (!level) return { error: msg("Niveau introuvable.") };
 
   const grade = String(formData.get("grade") ?? "");
   const custom = String(formData.get("customName") ?? "").trim();
@@ -50,12 +54,12 @@ export async function createClassAction(_prev: FormState, formData: FormData): P
 
   let name: string;
   if (grade === OTHER_GRADE) {
-    if (custom.length < 2 || custom.length > 60) return { fieldErrors: { customName: "Écrivez le nom de la classe (2 à 60 caractères)." }, values };
+    if (custom.length < 2 || custom.length > 60) return { fieldErrors: { customName: msg("Écrivez le nom de la classe (2 à 60 caractères).") }, values };
     name = custom;
   } else if (LEVELS[level.kind].grades.includes(grade)) {
     name = grade;
   } else {
-    return { fieldErrors: { grade: "Choisissez une classe." }, values };
+    return { fieldErrors: { grade: msg("Choisissez une classe.") }, values };
   }
 
   const inserted = await db
@@ -63,10 +67,12 @@ export async function createClassAction(_prev: FormState, formData: FormData): P
     .values({ teacherId: teacher.id, levelId: level.id, name, section: section || null })
     .onConflictDoNothing()
     .returning({ id: schema.classes.id });
-  if (!inserted.length) return { fieldErrors: { grade: `La classe « ${classLabel({ name, section: section || null })} » existe déjà.` }, values };
+  const t = await getT();
+  const label = translateClassText(classLabel({ name, section: section || null }), t);
+  if (!inserted.length) return { fieldErrors: { grade: t("La classe « {name} » existe déjà.", { name: label }) }, values };
 
   refresh();
-  return { ok: true, message: `Classe « ${classLabel({ name, section: section || null })} » créée.` };
+  return { ok: true, message: t("Classe « {name} » créée.", { name: label }) };
 }
 
 export async function deleteClassAction(formData: FormData) {

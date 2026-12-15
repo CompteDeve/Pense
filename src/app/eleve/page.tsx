@@ -5,11 +5,16 @@ import { requireStudent } from "@/lib/auth/session";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { JoinForm } from "./join-form";
 import { PageHeader } from "@/components/prof/page-parts";
+import { getT } from "@/lib/i18n/server";
+import { translateClassText } from "@/lib/levels";
 
-export const metadata: Metadata = { title: "Mon espace" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("Mon espace") };
+}
 
 export default async function StudentHome() {
   const student = await requireStudent();
+  const t = await getT();
   const subjects = await db
     .select({
       id: schema.subjects.id,
@@ -28,12 +33,12 @@ export default async function StudentHome() {
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <PageHeader title={`Salut, ${student.username}`} description="Rejoignez une matière avec le code donné par votre professeur." />
+      <PageHeader title={t("Salut, {name}", { name: student.username })} description={t("Rejoignez une matière avec le code donné par votre professeur.")} />
 
       <Card>
         <CardHeader>
-          <CardTitle>Rejoindre une matière</CardTitle>
-          <CardDescription>Le code ressemble à MAT-7K3QX9.</CardDescription>
+          <CardTitle>{t("Rejoindre une matière")}</CardTitle>
+          <CardDescription>{t("Le code ressemble à MAT-7K3QX9.")}</CardDescription>
         </CardHeader>
         <CardContent>
           <JoinForm />
@@ -42,21 +47,21 @@ export default async function StudentHome() {
 
       <section className="grid grid-cols-1 gap-4">
         <h2 className="text-lg font-semibold tracking-tight text-navy">
-          Mes matières <span className="font-normal text-muted-foreground">({subjects.length})</span>
+          {t("Mes matières")} <span className="font-normal text-muted-foreground">({subjects.length})</span>
         </h2>
         {subjects.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Vous n&apos;avez encore rejoint aucune matière.</p>
+          <p className="text-sm text-muted-foreground">{t("Vous n'avez encore rejoint aucune matière.")}</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {subjects.map((s) => (
-              <div key={s.id} className="relative flex items-center gap-4 overflow-hidden rounded-xl border border-border bg-white p-4 pl-5">
-                <span className="absolute inset-y-0 left-0 w-1" style={{ background: s.color }} aria-hidden />
+              <div key={s.id} className="relative flex items-center gap-4 overflow-hidden rounded-xl border border-border bg-white p-4 ps-5">
+                <span className="absolute inset-y-0 start-0 w-1" style={{ background: s.color }} aria-hidden />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-navy">
-                    {s.name} <span className="font-normal text-muted-foreground">· {s.level}</span>
+                    {s.name} <span className="font-normal text-muted-foreground">· {translateClassText(s.level, t)}</span>
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {s.teacher} · {s.resources} cours · {s.assignments} devoirs
+                    {s.teacher} · {t("{n} cours", { n: s.resources })} · {t("{n} devoirs", { n: s.assignments })}
                   </p>
                 </div>
               </div>
@@ -65,10 +70,10 @@ export default async function StudentHome() {
         )}
       </section>
 
-      <div className="rounded-xl border-l-2 border-primary bg-white p-5 text-sm">
+      <div className="rounded-xl border-s-2 border-primary bg-white p-5 text-sm">
         <p>
-          <span className="font-semibold text-navy">L&apos;espace élève complet arrive bientôt :</span> lire les cours, faire les
-          devoirs avec le tuteur à indices et voir ses progrès.
+          <span className="font-semibold text-navy">{t("L'espace élève complet arrive bientôt :")}</span>{" "}
+          {t("lire les cours, faire les devoirs avec le tuteur à indices et voir ses progrès.")}
         </p>
       </div>
     </div>

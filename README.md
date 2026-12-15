@@ -23,8 +23,19 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - Sessions sécurisées (cookie `httpOnly` signé), mots de passe chiffrés avec bcrypt.
 - Chaque utilisateur est envoyé vers **son espace** ; un élève ne peut pas ouvrir l'espace professeur.
 
+**Langues : français, anglais, arabe**
+- Un bouton avec un globe, en haut de chaque page, permet de choisir **Français**, **English** ou **العربية**. Toute l'application change de langue (menus, pages, messages d'erreur, e-mails, conseils de l'IA, réponses de l'assistant).
+- En arabe, la page passe de droite à gauche (RTL) : menu à droite, textes alignés à droite. Les cours PDF écrits en arabe sont aussi mis en page de droite à gauche.
+- Le choix est gardé dans un cookie (`pensa_lang`, 1 an). Les contenus écrits par les utilisateurs (noms de matières, titres de cours…) restent dans la langue où ils ont été écrits.
+
+**Notifications**
+- Une cloche en haut de l'application montre les nouveautés des 14 derniers jours, avec un badge rouge pour les non lues :
+  - professeur : un élève a rejoint une matière, un élève a travaillé sur un devoir, un devoir se termine bientôt ;
+  - élève : nouveau cours, nouveau devoir, devoir qui se termine bientôt.
+- Ouvrir la liste marque les notifications comme lues.
+
 **Espace professeur**
-- **Niveaux et classes** (avant les matières) : le professeur crée ses niveaux depuis une liste — Primaire (مستوى إبتدائي), Collège (مستوى اعدادي), Lycée (مستوى ثانوي), Universitaire (مستوى جامعي). Dans chaque niveau, il crée des classes choisies dans la liste des classes de ce niveau (ex. « 3ème année collège »), avec un groupe facultatif (ex. « B ») ou un nom libre (« Autre »). Ordre : **Niveau → Classe → Matière**.
+- **Niveaux et classes** (avant les matières) : le professeur crée ses niveaux depuis une liste — Primaire, Collège, Lycée, Universitaire (le nom s'affiche dans la langue choisie). Dans chaque niveau, il crée des classes choisies dans la liste des classes de ce niveau (ex. « 3ème année collège »), avec un groupe facultatif (ex. « B ») ou un nom libre (« Autre »). Ordre : **Niveau → Classe → Matière**.
 - **Matières** : nom*, classe* (choisie parmi les classes créées), description, couleur. Chaque matière reçoit **deux codes uniques** qui ne changent jamais :
   - le **code d'invitation** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom) ;
   - le **code matière** court (ex. `MAT482`), qui identifie la matière dans les tableaux et les graphiques.
@@ -227,6 +238,8 @@ src/
     ├── db/schema.ts              → tables de la base de données
     ├── actions/                  → actions serveur (comptes, matières, cours, devoirs, IA)
     ├── auth/                     → sessions et mots de passe
+    ├── i18n/                     → langues (fr, en, ar) : dictionnaires dans i18n/messages/, le texte français sert de clé
+    ├── notifications.ts          → notifications de la cloche
     ├── stats.ts                  → calculs du tableau de bord
     ├── ai.ts                     → conseil de l'IA
     ├── assistant.ts              → assistant de cours (chat en direct, création de devoir)

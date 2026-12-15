@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 
-export const NEW_DRAFT_TITLE = "Nouvelle conversation";
+export { NEW_DRAFT_TITLE } from "@/lib/draft-title";
 
 export async function getOwnedDraft(draftId: string, teacherId: string) {
   if (!z.uuid().safeParse(draftId).success) return null;

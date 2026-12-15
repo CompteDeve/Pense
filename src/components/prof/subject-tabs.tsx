@@ -2,12 +2,14 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { msg } from "@/lib/i18n/translate-core";
+import { useT } from "@/lib/i18n/client";
 
 const TABS = [
-  { value: "chapitres", label: "Chapitres" },
-  { value: "devoirs", label: "Devoirs" },
-  { value: "eleves", label: "Élèves" },
-  { value: "analyse", label: "Analyse IA" },
+  { value: "chapitres", label: msg("Chapitres") },
+  { value: "devoirs", label: msg("Devoirs") },
+  { value: "eleves", label: msg("Élèves") },
+  { value: "analyse", label: msg("Analyse IA") },
 ] as const;
 
 export function SubjectTabs({
@@ -18,6 +20,7 @@ export function SubjectTabs({
   panels: Record<(typeof TABS)[number]["value"], React.ReactNode>;
 }) {
   const router = useRouter();
+  const tr = useT();
   const pathname = usePathname();
   const params = useSearchParams();
   const current = params.get("onglet");
@@ -28,7 +31,7 @@ export function SubjectTabs({
       <TabsList>
         {TABS.map(({ value: v, label }) => (
           <TabsTrigger key={v} value={v}>
-            {label}
+            {tr(label)}
             {v in counts && (
               <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                 {counts[v as keyof typeof counts]}

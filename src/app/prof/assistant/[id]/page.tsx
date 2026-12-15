@@ -3,11 +3,15 @@ import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
+import { getT } from "@/lib/i18n/server";
 import { assistantEnabled } from "@/lib/assistant";
+import { translateClassText } from "@/lib/levels";
 import { getDraftMessages, getOwnedDraft } from "@/lib/drafts";
 import { AssistantChat } from "@/components/prof/assistant/assistant-chat";
 
-export const metadata: Metadata = { title: "Assistant de cours" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("Assistant de cours") };
+}
 
 export default async function DraftPage({
   params,
@@ -36,8 +40,10 @@ export default async function DraftPage({
       .where(eq(schema.subjects.teacherId, teacher.id))
       .orderBy(asc(schema.chapters.position), asc(schema.chapters.createdAt)),
   ]);
+  const t = await getT();
   const subjects = subjectRows.map((s) => ({
     ...s,
+    level: translateClassText(s.level, t),
     chapters: chapterRows.filter((c) => c.subjectId === s.id).map(({ id, title }) => ({ id, title })),
   }));
 
