@@ -9,6 +9,7 @@ import { requireTeacher } from "@/lib/auth/session";
 import { deleteSubjectAction, getOwnedSubject, removeStudentAction } from "@/lib/actions/subjects";
 import { deleteAssignmentAction, deleteChapterAction, deleteResourceAction } from "@/lib/actions/content";
 import { getSubjectChapters } from "@/lib/chapters";
+import { getClassOptions } from "@/lib/school";
 import { getSubjectSummaries } from "@/lib/stats";
 import { buildInsightSubjects } from "@/lib/teacher-data";
 import { MAX_UPLOAD_MB } from "@/lib/storage";
@@ -70,7 +71,8 @@ export default async function SubjectPage({ params }: Params) {
 
   const [summary] = (await getSubjectSummaries(teacher.id)).filter((s) => s.id === subject.id);
 
-  const [chapters, resources, assignmentRows, exerciseRows, students, [insightSubject]] = await Promise.all([
+  const [classOptions, chapters, resources, assignmentRows, exerciseRows, students, [insightSubject]] = await Promise.all([
+    getClassOptions(teacher.id),
     getSubjectChapters(subject.id),
     db.select().from(schema.resources).where(eq(schema.resources.subjectId, subject.id)).orderBy(desc(schema.resources.createdAt)),
     db
@@ -413,6 +415,7 @@ export default async function SubjectPage({ params }: Params) {
           <div className="mt-auto flex flex-wrap gap-2 pt-5">
             <SubjectFormDialog
               subject={subject}
+              classOptions={classOptions}
               trigger={
                 <Button variant="outline" size="sm" aria-label="Modifier la matière">
                   <PencilIcon />

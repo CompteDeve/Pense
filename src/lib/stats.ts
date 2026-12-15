@@ -11,6 +11,7 @@ export type SubjectSummary = {
   color: string;
   code: string;
   shortCode: string;
+  classId: string | null;
   description: string | null;
   createdAt: Date;
   students: number;
@@ -31,6 +32,7 @@ export async function getSubjectSummaries(teacherId: string): Promise<SubjectSum
       color: subjects.color,
       code: subjects.code,
       shortCode: subjects.shortCode,
+      classId: subjects.classId,
       description: subjects.description,
       createdAt: subjects.createdAt,
       students: sql<number>`(select count(*) from enrollments e where e.subject_id = "subjects"."id")`.mapWith(Number),
@@ -66,6 +68,40 @@ export async function getChapterBreakdown(teacherId: string): Promise<ChapterSli
     .innerJoin(subjects, eq(subjects.id, schema.chapters.subjectId))
     .where(eq(subjects.teacherId, teacherId))
     .orderBy(schema.chapters.position, schema.chapters.createdAt);
+}
+
+export type UpcomingAssignment = {
+  id: string;
+  title: string;
+  dueAt: Date;
+  subjectId: string;
+  subjectName: string;
+  shortCode: string;
+  color: string;
+  enrolled: number;
+  started: number;
+};
+
+/** Prochains devoirs à rendre (date limite dans le futur), les plus proches d'abord. */
+export async function getUpcomingAssignments(teacherId: string, limit = 5): Promise<UpcomingAssignment[]> {
+  const rows = await db
+    .select({
+      id: schema.assignments.id,
+      title: schema.assignments.title,
+      dueAt: schema.assignments.dueAt,
+      subjectId: subjects.id,
+      subjectName: subjects.name,
+      shortCode: subjects.shortCode,
+      color: subjects.color,
+      enrolled: sql<number>`(select count(*) from enrollments e where e.subject_id = "subjects"."id")`.mapWith(Number),
+      started: sql<number>`(select count(distinct t.student_id) from attempts t where t.assignment_id = "assignments"."id")`.mapWith(Number),
+    })
+    .from(schema.assignments)
+    .innerJoin(subjects, eq(subjects.id, schema.assignments.subjectId))
+    .where(and(eq(subjects.teacherId, teacherId), isNotNull(schema.assignments.dueAt), sql`${schema.assignments.dueAt} >= now()`))
+    .orderBy(schema.assignments.dueAt)
+    .limit(limit);
+  return rows.map((r) => ({ ...r, dueAt: r.dueAt! }));
 }
 
 export async function countDistinctStudents(subjectIds: string[]) {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { createSubjectAction, updateSubjectAction } from "@/lib/actions/subjects";
@@ -8,18 +9,23 @@ import { SubmitButton } from "@/components/submit-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SUBJECT_COLORS, type FormState } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
-type SubjectValues = { id: string; name: string; level: string; description: string | null; color: string };
+type SubjectValues = { id: string; name: string; level: string; classId: string | null; description: string | null; color: string };
+export type ClassOptionGroup = { label: string; options: { id: string; label: string }[] };
 
 export function SubjectFormDialog({
   subject,
   trigger,
+  classOptions,
 }: {
   subject?: SubjectValues;
   trigger?: React.ReactNode;
+  /** Classes créées par le professeur, groupées par niveau. */
+  classOptions: ClassOptionGroup[];
 }) {
   const editing = !!subject;
   const [open, setOpen] = useState(false);
@@ -54,13 +60,33 @@ export function SubjectFormDialog({
         </DialogHeader>
         <form action={action} className="grid grid-cols-1 gap-4" noValidate>
           {state.error && <FormAlert>{state.error}</FormAlert>}
+          {classOptions.length === 0 && (
+            <FormAlert tone="info">
+              Créez d&apos;abord un niveau et une classe dans{" "}
+              <Link href="/prof/niveaux" className="font-semibold underline underline-offset-2" onClick={() => setOpen(false)}>
+                Niveaux et classes
+              </Link>
+              . La matière sera rattachée à une classe.
+            </FormAlert>
+          )}
           {editing && <input type="hidden" name="subjectId" value={subject.id} />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1.4fr_1fr]">
             <FormField label="Nom de la matière" htmlFor="name" required error={fe.name}>
               <Input id="name" name="name" placeholder="Mathématiques" defaultValue={v.name ?? subject?.name} aria-invalid={!!fe.name} autoFocus />
             </FormField>
-            <FormField label="Classe / niveau" htmlFor="level" required error={fe.level}>
-              <Input id="level" name="level" placeholder="3e B" defaultValue={v.level ?? subject?.level} aria-invalid={!!fe.level} />
+            <FormField label="Classe" htmlFor="classId" required error={fe.classId}>
+              <NativeSelect id="classId" name="classId" defaultValue={v.classId ?? subject?.classId ?? ""} aria-invalid={!!fe.classId}>
+                <option value="">{editing && !subject.classId ? `Garder « ${subject.level} »` : "Choisir une classe"}</option>
+                {classOptions.map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.options.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </NativeSelect>
             </FormField>
           </div>
           <FormField label="Description" htmlFor="description" error={fe.description} hint="Facultatif. Ex. : programme, objectifs, horaires…">

@@ -47,13 +47,21 @@ await sql.begin(async (tx) => {
   // Code court pour les graphiques (ex. MAT482), différent du code d'invitation
   const short = (p) => `${p}${randomInt(100, 1000)}`;
 
+  // Niveaux et classes : Niveau -> Classe -> Matière
+  const [college] = await tx`insert into levels (teacher_id, kind) values (${teacher.id}, 'college') returning id`;
+  const [lycee] = await tx`insert into levels (teacher_id, kind) values (${teacher.id}, 'lycee') returning id`;
+  const [classe3B] = await tx`
+    insert into classes (teacher_id, level_id, name, section) values (${teacher.id}, ${college.id}, '3ème année collège', 'B') returning id`;
+  await tx`insert into classes (teacher_id, level_id, name, section) values (${teacher.id}, ${college.id}, '2ème année collège', 'A')`;
+  await tx`insert into classes (teacher_id, level_id, name, section) values (${teacher.id}, ${lycee.id}, 'Tronc commun', null)`;
+
   const [maths] = await tx`
-    insert into subjects (teacher_id, name, level, description, color, code, short_code)
-    values (${teacher.id}, 'Mathématiques', '3e B', 'Équations, fonctions et géométrie. Objectif : brevet !', '#2563EB', ${code("MAT")}, ${short("MAT")})
+    insert into subjects (teacher_id, class_id, name, level, description, color, code, short_code)
+    values (${teacher.id}, ${classe3B.id}, 'Mathématiques', '3ème année collège B', 'Équations, fonctions et géométrie. Objectif : brevet !', '#2563EB', ${code("MAT")}, ${short("MAT")})
     returning id`;
   const [physique] = await tx`
-    insert into subjects (teacher_id, name, level, description, color, code, short_code)
-    values (${teacher.id}, 'Physique-Chimie', '3e B', 'Électricité, mécanique et transformations chimiques.', '#0F1B3D', ${code("PHY")}, ${short("PHY")})
+    insert into subjects (teacher_id, class_id, name, level, description, color, code, short_code)
+    values (${teacher.id}, ${classe3B.id}, 'Physique-Chimie', '3ème année collège B', 'Électricité, mécanique et transformations chimiques.', '#0F1B3D', ${code("PHY")}, ${short("PHY")})
     returning id`;
 
   for (const s of students) {

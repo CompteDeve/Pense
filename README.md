@@ -24,7 +24,8 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - Chaque utilisateur est envoyé vers **son espace** ; un élève ne peut pas ouvrir l'espace professeur.
 
 **Espace professeur**
-- **Matières** : nom*, classe/niveau*, description, couleur. Chaque matière reçoit **deux codes uniques** qui ne changent jamais :
+- **Niveaux et classes** (avant les matières) : le professeur crée ses niveaux depuis une liste — Primaire (مستوى إبتدائي), Collège (مستوى اعدادي), Lycée (مستوى ثانوي), Universitaire (مستوى جامعي). Dans chaque niveau, il crée des classes choisies dans la liste des classes de ce niveau (ex. « 3ème année collège »), avec un groupe facultatif (ex. « B ») ou un nom libre (« Autre »). Ordre : **Niveau → Classe → Matière**.
+- **Matières** : nom*, classe* (choisie parmi les classes créées), description, couleur. Chaque matière reçoit **deux codes uniques** qui ne changent jamais :
   - le **code d'invitation** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom) ;
   - le **code matière** court (ex. `MAT482`), qui identifie la matière dans les tableaux et les graphiques.
 - **Chapitres** : chaque matière est organisée en chapitres (titre, description). On crée un chapitre, puis on ajoute les cours dedans. Le graphique en anneau « Cours par chapitre » est dans le tableau de bord.
@@ -32,6 +33,10 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Règle fixe : l'IA ne donne jamais la réponse.
 - **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
 - **Tableau de bord** :
+  - « Bien démarrer » : les étapes (niveau, classe, matière, partager le code) tant que tout n'est pas fait ;
+  - les niveaux de l'établissement (classes, matières et élèves de chaque niveau) ;
+  - graphique « Classes par niveau » et graphique « Matières par classe » ;
+  - « Prochains devoirs » (date limite à venir, élèves qui ont commencé) et « À faire » (classes sans matière, matières sans classe) ;
   - nombre de matières, d'élèves, de cours et de devoirs ;
   - tableau « Vos matières » : les 10 plus récentes d'abord (avec la date de création, le code matière et le code d'invitation) ; les flèches en haut et en bas affichent les 10 suivantes ou précédentes ;
   - graphique en anneau « Cours par chapitre » pour chaque matière ;
@@ -214,7 +219,7 @@ src/
 ├── app/
 │   ├── page.tsx                  → page d'accueil
 │   ├── (auth)/                   → connexion, inscription, mot de passe oublié, vérification du code, nouveau mot de passe
-│   ├── prof/                     → espace professeur (tableau de bord, matières, page d'une matière, assistant de cours)
+│   ├── prof/                     → espace professeur (tableau de bord, niveaux et classes, matières, page d'une matière, assistant de cours)
 │   ├── eleve/                    → espace élève (rejoindre une matière)
 │   └── api/                      → dépôt et téléchargement de fichiers, chat de l'assistant, état du serveur
 ├── components/

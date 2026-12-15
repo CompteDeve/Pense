@@ -14,6 +14,7 @@ import {
 
 export const roleEnum = pgEnum("role", ["teacher", "student"]);
 export const resourceKindEnum = pgEnum("resource_kind", ["file", "link"]);
+export const levelKindEnum = pgEnum("level_kind", ["primaire", "college", "lycee", "universitaire"]);
 export const chatRoleEnum = pgEnum("chat_role", ["user", "assistant"]);
 
 export const users = pgTable(
@@ -48,6 +49,41 @@ export const passwordResetCodes = pgTable(
   (t) => [index("password_reset_codes_user_idx").on(t.userId)],
 );
 
+/** Niveaux d'enseignement du professeur (Primaire, Collège, Lycée, Universitaire). */
+export const levels = pgTable(
+  "levels",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: levelKindEnum("kind").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("levels_teacher_kind_idx").on(t.teacherId, t.kind)],
+);
+
+/** Classes d'un niveau (ex. « 3ème année collège », groupe « B »). */
+export const classes = pgTable(
+  "classes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    levelId: uuid("level_id")
+      .notNull()
+      .references(() => levels.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    section: text("section"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("classes_level_idx").on(t.levelId),
+    uniqueIndex("classes_level_name_idx").on(t.levelId, sql`lower(${t.name})`, sql`lower(coalesce(${t.section}, ''))`),
+  ],
+);
+
 export const subjects = pgTable(
   "subjects",
   {
@@ -56,6 +92,9 @@ export const subjects = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    /** Classe de la matière (les anciennes matières peuvent ne pas en avoir). */
+    classId: uuid("class_id").references(() => classes.id, { onDelete: "set null" }),
+    /** Nom de la classe affiché (copie de la classe, ou texte libre pour les anciennes matières). */
     level: text("level").notNull(),
     description: text("description"),
     color: text("color").notNull().default("#2563EB"),
@@ -64,7 +103,7 @@ export const subjects = pgTable(
     shortCode: text("short_code").notNull().unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("subjects_teacher_idx").on(t.teacherId)],
+  (t) => [index("subjects_teacher_idx").on(t.teacherId), index("subjects_class_idx").on(t.classId)],
 );
 
 export const enrollments = pgTable(
@@ -229,3 +268,5 @@ export type Exercise = typeof exercises.$inferSelect;
 export type CourseDraft = typeof courseDrafts.$inferSelect;
 export type DraftMessage = typeof draftMessages.$inferSelect;
 export type Chapter = typeof chapters.$inferSelect;
+export type Level = typeof levels.$inferSelect;
+export type SchoolClass = typeof classes.$inferSelect;

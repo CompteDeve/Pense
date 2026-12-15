@@ -2,22 +2,49 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireTeacher } from "@/lib/auth/session";
 import { getSubjectSummaries } from "@/lib/stats";
+import { getClassOptions } from "@/lib/school";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { PageHeader } from "@/components/prof/page-parts";
 import { SubjectCodeChip } from "@/components/copy-button";
 
 export const metadata: Metadata = { title: "Mes matières" };
 
-export default async function SubjectsPage() {
+export default async function SubjectsPage({ searchParams }: { searchParams: Promise<{ classe?: string }> }) {
   const teacher = await requireTeacher();
-  const subjects = await getSubjectSummaries(teacher.id);
+  const { classe } = await searchParams;
+  const [allSubjects, classOptions] = await Promise.all([getSubjectSummaries(teacher.id), getClassOptions(teacher.id)]);
+  const allClasses = classOptions.flatMap((g) => g.options);
+  const current = allClasses.find((c) => c.id === classe);
+  const subjects = current ? allSubjects.filter((s) => s.classId === current.id) : allSubjects;
 
   return (
     <div className="grid grid-cols-1 gap-8">
       <PageHeader
         title="Mes matières"
-        description={`${subjects.length} matière(s). Cliquez sur une matière pour gérer ses cours, devoirs et élèves.`}
+        description={`${subjects.length} matière(s)${current ? ` dans la classe « ${current.label} »` : ""}. Cliquez sur une matière pour gérer ses cours, devoirs et élèves.`}
       />
+
+      {allClasses.length > 0 && (
+        <nav className="-mt-3 flex flex-wrap gap-2" aria-label="Filtrer par classe">
+          {[{ id: "", label: "Toutes les classes" }, ...allClasses].map((c) => {
+            const active = (current?.id ?? "") === c.id;
+            return (
+              <Link
+                key={c.id || "all"}
+                href={c.id ? `/prof/matieres?classe=${c.id}` : "/prof/matieres"}
+                aria-current={active ? "page" : undefined}
+                className={
+                  active
+                    ? "rounded-full bg-navy px-3 py-1.5 text-xs font-medium text-white"
+                    : "rounded-full border border-border bg-white px-3 py-1.5 text-xs font-medium text-navy transition-colors hover:border-primary"
+                }
+              >
+                {c.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {subjects.map((s) => (
@@ -65,6 +92,7 @@ export default async function SubjectsPage() {
         ))}
 
         <SubjectFormDialog
+          classOptions={classOptions}
           trigger={
             <button className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-transparent text-center transition hover:border-primary hover:bg-white">
               <span className="text-sm font-semibold text-navy">Nouvelle matière</span>

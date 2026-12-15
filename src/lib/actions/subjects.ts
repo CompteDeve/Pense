@@ -7,12 +7,13 @@ import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { generateShortCode, generateSubjectCode } from "@/lib/codes";
+import { classLabel } from "@/lib/levels";
+import { getOwnedClass } from "@/lib/school";
 import { removeSubjectFolder } from "@/lib/storage";
 import { fieldErrorsFrom, SUBJECT_COLORS, type FormState } from "@/lib/validation";
 
 const subjectSchema = z.object({
   name: z.string().trim().min(2, "Le nom de la matière est obligatoire.").max(60, "60 caractères maximum."),
-  level: z.string().trim().min(1, "La classe / le niveau est obligatoire.").max(40, "40 caractères maximum."),
   description: z.string().trim().max(500, "500 caractères maximum.").optional(),
   color: z.enum(SUBJECT_COLORS).catch(SUBJECT_COLORS[0]),
 });
@@ -32,7 +33,13 @@ export async function createSubjectAction(_prev: FormState, formData: FormData):
   const teacher = await requireTeacher();
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = subjectSchema.safeParse(raw);
-  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
+  const cls = await getOwnedClass(raw.classId ?? "", teacher.id);
+  if (!parsed.success || !cls) {
+    return {
+      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(cls ? {} : { classId: "Choisissez une classe." }) },
+      values: raw,
+    };
+  }
 
   let created: { id: string } | undefined;
   for (let i = 0; i < 10 && !created; i++) {
@@ -42,7 +49,8 @@ export async function createSubjectAction(_prev: FormState, formData: FormData):
         .values({
           teacherId: teacher.id,
           name: parsed.data.name,
-          level: parsed.data.level,
+          classId: cls.id,
+          level: classLabel(cls),
           description: parsed.data.description || null,
           color: parsed.data.color,
           code: generateSubjectCode(parsed.data.name),
@@ -70,14 +78,22 @@ export async function updateSubjectAction(_prev: FormState, formData: FormData):
 
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = subjectSchema.safeParse(raw);
-  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
+  // Une ancienne matière sans classe peut garder son texte de classe (choix vide).
+  const cls = raw.classId ? await getOwnedClass(raw.classId, teacher.id) : null;
+  const classMissing = raw.classId ? !cls : !!subject.classId;
+  if (!parsed.success || classMissing) {
+    return {
+      fieldErrors: { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error)), ...(classMissing ? { classId: "Choisissez une classe." } : {}) },
+      values: raw,
+    };
+  }
 
-  // Le code de la matière ne change jamais.
+  // Les codes de la matière ne changent jamais.
   await db
     .update(schema.subjects)
     .set({
       name: parsed.data.name,
-      level: parsed.data.level,
+      ...(cls ? { classId: cls.id, level: classLabel(cls) } : {}),
       description: parsed.data.description || null,
       color: parsed.data.color,
     })

@@ -16,6 +16,7 @@ type NavUser = { username: string; email: string };
 
 const NAV = [
   { href: "/prof", label: "Tableau de bord", exact: true },
+  { href: "/prof/niveaux", label: "Niveaux et classes", exact: true },
   { href: "/prof/matieres", label: "Mes matières", exact: true },
   { href: "/prof/assistant", label: "Assistant de cours", exact: false },
 ];
