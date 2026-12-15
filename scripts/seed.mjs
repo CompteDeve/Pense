@@ -44,13 +44,16 @@ await sql.begin(async (tx) => {
 
   const code = (p) => `${p}-${Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[randomInt(32)]).join("")}`;
 
+  // Code court pour les graphiques (ex. MAT482), différent du code d'invitation
+  const short = (p) => `${p}${randomInt(100, 1000)}`;
+
   const [maths] = await tx`
-    insert into subjects (teacher_id, name, level, description, color, code)
-    values (${teacher.id}, 'Mathématiques', '3e B', 'Équations, fonctions et géométrie. Objectif : brevet !', '#2563EB', ${code("MAT")})
+    insert into subjects (teacher_id, name, level, description, color, code, short_code)
+    values (${teacher.id}, 'Mathématiques', '3e B', 'Équations, fonctions et géométrie. Objectif : brevet !', '#2563EB', ${code("MAT")}, ${short("MAT")})
     returning id`;
   const [physique] = await tx`
-    insert into subjects (teacher_id, name, level, description, color, code)
-    values (${teacher.id}, 'Physique-Chimie', '3e B', 'Électricité, mécanique et transformations chimiques.', '#0F1B3D', ${code("PHY")})
+    insert into subjects (teacher_id, name, level, description, color, code, short_code)
+    values (${teacher.id}, 'Physique-Chimie', '3e B', 'Électricité, mécanique et transformations chimiques.', '#0F1B3D', ${code("PHY")}, ${short("PHY")})
     returning id`;
 
   for (const s of students) {

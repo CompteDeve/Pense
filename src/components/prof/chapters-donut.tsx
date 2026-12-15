@@ -6,7 +6,7 @@ import { NativeSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 export type DonutSlice = { id: string; title: string; resources: number };
-type SubjectOption = { id: string; name: string; level: string };
+type SubjectOption = { id: string; name: string; level: string; shortCode?: string };
 
 const COLORS = ["#0F1B3D", "#2563EB", "#60A5FA", "#0EA5E9", "#4F46E5", "#0D9488", "#7C3AED", "#93C5FD", "#334155", "#14B8A6"];
 
@@ -28,8 +28,8 @@ export function ChaptersDonut({
   const data = total === 0 ? [{ id: "vide", title: "Aucun cours", resources: 1 }] : slices.filter((s) => s.resources > 0);
 
   return (
-    <div className={cn("grid grid-cols-1 items-center gap-5", !stacked && "sm:grid-cols-[200px_minmax(0,28rem)]")}>
-      <div className="relative mx-auto size-48">
+    <div className={cn("grid grid-cols-1 items-center gap-5", !stacked && "sm:grid-cols-[176px_minmax(0,1fr)]")}>
+      <div className="relative mx-auto size-44">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -91,6 +91,7 @@ export function ChaptersDonutPicker({
         <NativeSelect aria-label="Matière" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="h-9 text-sm">
           {subjects.map((s) => (
             <option key={s.id} value={s.id}>
+              {s.shortCode ? `${s.shortCode} · ` : ""}
               {s.name} — {s.level}
             </option>
           ))}

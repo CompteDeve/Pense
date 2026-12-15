@@ -24,16 +24,18 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - Chaque utilisateur est envoyé vers **son espace** ; un élève ne peut pas ouvrir l'espace professeur.
 
 **Espace professeur**
-- **Matières** : nom*, classe/niveau*, description, couleur. Chaque matière reçoit un **code unique qui ne change jamais** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom).
-- **Chapitres** : chaque matière est organisée en chapitres (titre, description). On crée un chapitre, puis on ajoute les cours dedans. Un graphique en anneau montre le nombre de cours de chaque chapitre.
+- **Matières** : nom*, classe/niveau*, description, couleur. Chaque matière reçoit **deux codes uniques** qui ne changent jamais :
+  - le **code d'invitation** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom) ;
+  - le **code matière** court (ex. `MAT482`), qui identifie la matière dans les tableaux et les graphiques.
+- **Chapitres** : chaque matière est organisée en chapitres (titre, description). On crée un chapitre, puis on ajoute les cours dedans. Le graphique en anneau « Cours par chapitre » est dans le tableau de bord.
 - **Cours** (dans un chapitre) : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
 - **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Règle fixe : l'IA ne donne jamais la réponse.
 - **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
 - **Tableau de bord** :
   - nombre de matières, d'élèves, de cours et de devoirs ;
-  - chaque matière avec son code, ses élèves, ses chapitres, ses cours, ses devoirs et son taux de réussite ;
+  - tableau « Vos matières » : les 10 plus récentes d'abord (avec la date de création, le code matière et le code d'invitation) ; les flèches en haut et en bas affichent les 10 suivantes ou précédentes ;
   - graphique en anneau « Cours par chapitre » pour chaque matière ;
-  - graphique par matière ;
+  - graphique par matière : l'axe affiche le code matière court (pas de texte qui se chevauche) ; le vrai nom s'affiche au survol ou au toucher ;
   - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;
   - **élèves qui ont besoin d'aide** et **élèves autonomes** ;
   - **conseil de l'IA pour le prochain cours** (Claude). Sans clé API, Pensa donne un conseil simple calculé sans IA.

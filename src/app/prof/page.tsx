@@ -8,11 +8,9 @@ import { ChartLegend, SubjectsChart } from "@/components/prof/subjects-chart";
 import { ChaptersDonutPicker } from "@/components/prof/chapters-donut";
 import { KpiStrip, PageHeader } from "@/components/prof/page-parts";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
-import { SubjectCodeChip } from "@/components/copy-button";
+import { SubjectsTable } from "@/components/prof/subjects-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -70,91 +68,50 @@ export default async function DashboardPage() {
             ]}
           />
 
-          <div className="grid grid-cols-1 gap-4 2xl:grid-cols-5">
-            <Card className="2xl:col-span-3">
-              <CardHeader className="flex-row items-start justify-between gap-4">
-                <div className="grid grid-cols-1 gap-1.5">
-                  <CardTitle>Vos matières</CardTitle>
-                  <CardDescription>Partagez le code avec vos élèves pour qu&apos;ils rejoignent la matière.</CardDescription>
-                </div>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/prof/matieres">Tout voir</Link>
-                </Button>
-              </CardHeader>
-              <CardContent className="px-2">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>Matière</TableHead>
-                      <TableHead>Code</TableHead>
-                      <TableHead className="text-right">Élèves</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">Chapitres</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">Cours</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">Devoirs</TableHead>
-                      <TableHead className="hidden md:table-cell">Réussite</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {subjects.map((s) => (
-                      <TableRow key={s.id}>
-                        <TableCell>
-                          <Link href={`/prof/matieres/${s.id}`} className="group flex items-center gap-3">
-                            <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />
-                            <span>
-                              <span className="block font-semibold text-navy group-hover:text-primary">{s.name}</span>
-                              <span className="block text-xs text-muted-foreground">{s.level}</span>
-                            </span>
-                          </Link>
-                        </TableCell>
-                        <TableCell>
-                          <SubjectCodeChip code={s.code} />
-                        </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums">{s.students}</TableCell>
-                        <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.chapters}</TableCell>
-                        <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.resources}</TableCell>
-                        <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.assignments}</TableCell>
-                        <TableCell className="hidden min-w-40 md:table-cell">
-                          {s.successRate === null ? (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <Progress value={s.successRate} className="h-1.5" />
-                              <span className="w-9 text-right text-xs font-semibold tabular-nums">{s.successRate}%</span>
-                            </div>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+          <Card>
+            <CardHeader className="flex-row items-start justify-between gap-4">
+              <div className="grid grid-cols-1 gap-1.5">
+                <CardTitle>Vos matières</CardTitle>
+                <CardDescription>
+                  Les plus récentes en premier. Partagez le code d&apos;invitation avec vos élèves pour qu&apos;ils rejoignent la matière.
+                </CardDescription>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/prof/matieres">Tout voir</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="px-2">
+              <SubjectsTable rows={subjects} />
+            </CardContent>
+          </Card>
 
-
-            <Card className="2xl:col-span-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <Card className="min-w-0">
               <CardHeader>
                 <CardTitle>Vue d&apos;ensemble</CardTitle>
-                <CardDescription>Élèves, cours et devoirs par matière.</CardDescription>
+                <CardDescription>Élèves, cours et devoirs par matière. Survolez ou touchez une barre pour voir le nom de la matière.</CardDescription>
               </CardHeader>
               <CardContent className="grid grid-cols-1 gap-4">
-                <SubjectsChart data={subjects.map((s) => ({ name: s.name.length > 12 ? `${s.name.slice(0, 11)}…` : s.name, students: s.students, resources: s.resources, assignments: s.assignments }))} />
+                <SubjectsChart
+                  data={subjects.map((s) => ({ code: s.shortCode, name: s.name, students: s.students, resources: s.resources, assignments: s.assignments }))}
+                />
                 <ChartLegend />
               </CardContent>
             </Card>
-          </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Cours par chapitre</CardTitle>
-              <CardDescription>Le nombre de cours dans chaque chapitre de la matière.</CardDescription>
-            </CardHeader>
-            <CardContent className="max-w-3xl">
-              <ChaptersDonutPicker
-                subjects={subjects.map((s) => ({ id: s.id, name: s.name, level: s.level }))}
-                slices={chapterSlices}
-              />
-            </CardContent>
-          </Card>
+            <Card className="min-w-0">
+              <CardHeader>
+                <CardTitle>Cours par chapitre</CardTitle>
+                <CardDescription>Le nombre de cours dans chaque chapitre de la matière.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ChaptersDonutPicker
+                  subjects={subjects.map((s) => ({ id: s.id, name: s.name, level: s.level, shortCode: s.shortCode }))}
+                  slices={chapterSlices}
+                />
+              </CardContent>
+            </Card>
+          </div>
 
           <section className="grid grid-cols-1 gap-4">
             <div>

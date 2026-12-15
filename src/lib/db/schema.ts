@@ -60,6 +60,8 @@ export const subjects = pgTable(
     description: text("description"),
     color: text("color").notNull().default("#2563EB"),
     code: text("code").notNull().unique(),
+    /** Code court de la matière (ex. MAT482), affiché dans les graphiques. Différent du code d'invitation. */
+    shortCode: text("short_code").notNull().unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("subjects_teacher_idx").on(t.teacherId)],

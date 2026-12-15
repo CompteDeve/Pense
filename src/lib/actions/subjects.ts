@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
-import { generateSubjectCode } from "@/lib/codes";
+import { generateShortCode, generateSubjectCode } from "@/lib/codes";
 import { removeSubjectFolder } from "@/lib/storage";
 import { fieldErrorsFrom, SUBJECT_COLORS, type FormState } from "@/lib/validation";
 
@@ -35,7 +35,7 @@ export async function createSubjectAction(_prev: FormState, formData: FormData):
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
 
   let created: { id: string } | undefined;
-  for (let i = 0; i < 5 && !created; i++) {
+  for (let i = 0; i < 10 && !created; i++) {
     try {
       [created] = await db
         .insert(schema.subjects)
@@ -46,11 +46,12 @@ export async function createSubjectAction(_prev: FormState, formData: FormData):
           description: parsed.data.description || null,
           color: parsed.data.color,
           code: generateSubjectCode(parsed.data.name),
+          shortCode: generateShortCode(parsed.data.name, i < 6 ? 3 : 4),
         })
         .returning({ id: schema.subjects.id });
     } catch (e) {
-      // Collision très rare sur le code unique : on réessaie avec un nouveau code.
-      if (i === 4) {
+      // Collision très rare sur un code unique : on réessaie avec de nouveaux codes.
+      if (i === 9) {
         console.error(e);
         return { error: "Impossible de créer la matière. Réessayez.", values: raw };
       }

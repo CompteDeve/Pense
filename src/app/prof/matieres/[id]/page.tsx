@@ -19,14 +19,13 @@ import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectTabs } from "@/components/prof/subject-tabs";
 import { ResourceDialog } from "@/components/prof/resource-dialog";
 import { ChapterDialog } from "@/components/prof/chapter-dialog";
-import { ChaptersDonut } from "@/components/prof/chapters-donut";
 import { AssignmentDialog } from "@/components/prof/assignment-dialog";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { CopyButton } from "@/components/copy-button";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Params = { params: Promise<{ id: string }> };
@@ -136,7 +135,7 @@ export default async function SubjectPage({ params }: Params) {
           text="Créez un premier chapitre, puis ajoutez-y vos cours : PDF, Word, présentations, vidéos ou liens."
         />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 gap-4">
           <div className="grid grid-cols-1 gap-4">
             {chapters.map((c, index) => {
               const list = resourcesByChapter.get(c.id) ?? [];
@@ -233,15 +232,6 @@ export default async function SubjectPage({ params }: Params) {
             })}
           </div>
 
-          <Card className="xl:sticky xl:top-6">
-            <CardHeader>
-              <CardTitle>Cours par chapitre</CardTitle>
-              <CardDescription>Nombre de cours dans chaque chapitre.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ChaptersDonut stacked slices={chapters.map((c) => ({ id: c.id, title: c.title, resources: c.resources }))} />
-            </CardContent>
-          </Card>
         </div>
       )}
     </div>

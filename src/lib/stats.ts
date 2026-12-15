@@ -10,6 +10,7 @@ export type SubjectSummary = {
   level: string;
   color: string;
   code: string;
+  shortCode: string;
   description: string | null;
   createdAt: Date;
   students: number;
@@ -29,6 +30,7 @@ export async function getSubjectSummaries(teacherId: string): Promise<SubjectSum
       level: subjects.level,
       color: subjects.color,
       code: subjects.code,
+      shortCode: subjects.shortCode,
       description: subjects.description,
       createdAt: subjects.createdAt,
       students: sql<number>`(select count(*) from enrollments e where e.subject_id = "subjects"."id")`.mapWith(Number),
@@ -41,7 +43,7 @@ export async function getSubjectSummaries(teacherId: string): Promise<SubjectSum
     })
     .from(subjects)
     .where(eq(subjects.teacherId, teacherId))
-    .orderBy(desc(subjects.createdAt));
+    .orderBy(desc(subjects.createdAt), desc(subjects.id));
 
   return rows.map(({ correct, ...r }) => ({
     ...r,
