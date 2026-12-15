@@ -60,11 +60,23 @@ await sql.begin(async (tx) => {
     await tx`insert into enrollments (subject_id, student_id) values (${physique.id}, ${s.id})`;
   }
 
+  const [equations] = await tx`
+    insert into chapters (subject_id, title, description, position)
+    values (${maths.id}, 'Chapitre 1 — Les équations', 'Résoudre une équation du premier degré.', 1)
+    returning id`;
   await tx`
-    insert into resources (subject_id, title, description, kind, url) values
-    (${maths.id}, 'Vidéo : résoudre une équation du 1er degré', 'À regarder avant le devoir.', 'link', 'https://fr.khanacademy.org/math/algebra'),
-    (${maths.id}, 'Exercices interactifs sur les équations', null, 'link', 'https://www.geogebra.org/'),
-    (${physique.id}, 'Simulation : circuits électriques', 'Construis ton premier circuit.', 'link', 'https://phet.colorado.edu/fr/')`;
+    insert into chapters (subject_id, title, description, position)
+    values (${maths.id}, 'Chapitre 2 — Les fonctions', 'Lire et tracer une fonction affine.', 2)`;
+  const [electricite] = await tx`
+    insert into chapters (subject_id, title, description, position)
+    values (${physique.id}, 'Chapitre 1 — L''électricité', 'Circuits, tension et intensité.', 1)
+    returning id`;
+
+  await tx`
+    insert into resources (subject_id, chapter_id, title, description, kind, url) values
+    (${maths.id}, ${equations.id}, 'Vidéo : résoudre une équation du 1er degré', 'À regarder avant le devoir.', 'link', 'https://fr.khanacademy.org/math/algebra'),
+    (${maths.id}, ${equations.id}, 'Exercices interactifs sur les équations', null, 'link', 'https://www.geogebra.org/'),
+    (${physique.id}, ${electricite.id}, 'Simulation : circuits électriques', 'Construis ton premier circuit.', 'link', 'https://phet.colorado.edu/fr/')`;
 
   const [devoir] = await tx`
     insert into assignments (subject_id, title, instructions, due_at, max_hints)

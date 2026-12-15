@@ -13,6 +13,7 @@ export type SubjectSummary = {
   description: string | null;
   createdAt: Date;
   students: number;
+  chapters: number;
   resources: number;
   assignments: number;
   exercises: number;
@@ -31,6 +32,7 @@ export async function getSubjectSummaries(teacherId: string): Promise<SubjectSum
       description: subjects.description,
       createdAt: subjects.createdAt,
       students: sql<number>`(select count(*) from enrollments e where e.subject_id = "subjects"."id")`.mapWith(Number),
+      chapters: sql<number>`(select count(*) from chapters c where c.subject_id = "subjects"."id")`.mapWith(Number),
       resources: sql<number>`(select count(*) from resources r where r.subject_id = "subjects"."id")`.mapWith(Number),
       assignments: sql<number>`(select count(*) from assignments a where a.subject_id = "subjects"."id")`.mapWith(Number),
       exercises: sql<number>`(select count(*) from exercises x join assignments a on a.id = x.assignment_id where a.subject_id = "subjects"."id")`.mapWith(Number),
@@ -45,6 +47,23 @@ export async function getSubjectSummaries(teacherId: string): Promise<SubjectSum
     ...r,
     successRate: r.attempts > 0 ? Math.round((correct / r.attempts) * 100) : null,
   }));
+}
+
+export type ChapterSlice = { id: string; subjectId: string; title: string; resources: number };
+
+/** Tous les chapitres du professeur avec le nombre de cours (pour le graphique en anneau). */
+export async function getChapterBreakdown(teacherId: string): Promise<ChapterSlice[]> {
+  return db
+    .select({
+      id: schema.chapters.id,
+      subjectId: schema.chapters.subjectId,
+      title: schema.chapters.title,
+      resources: sql<number>`(select count(*) from resources r where r.chapter_id = "chapters"."id")`.mapWith(Number),
+    })
+    .from(schema.chapters)
+    .innerJoin(subjects, eq(subjects.id, schema.chapters.subjectId))
+    .where(eq(subjects.teacherId, teacherId))
+    .orderBy(schema.chapters.position, schema.chapters.createdAt);
 }
 
 export async function countDistinctStudents(subjectIds: string[]) {

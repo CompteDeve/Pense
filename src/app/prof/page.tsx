@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireTeacher } from "@/lib/auth/session";
-import { countDistinctStudents, getSubjectSummaries } from "@/lib/stats";
+import { countDistinctStudents, getChapterBreakdown, getSubjectSummaries } from "@/lib/stats";
 import { buildInsightSubjects } from "@/lib/teacher-data";
 import { ClassInsights } from "@/components/prof/class-insights";
 import { ChartLegend, SubjectsChart } from "@/components/prof/subjects-chart";
+import { ChaptersDonutPicker } from "@/components/prof/chapters-donut";
 import { KpiStrip, PageHeader } from "@/components/prof/page-parts";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectCodeChip } from "@/components/copy-button";
@@ -23,9 +24,10 @@ function greeting() {
 export default async function DashboardPage() {
   const teacher = await requireTeacher();
   const subjects = await getSubjectSummaries(teacher.id);
-  const [studentCount, insightSubjects] = await Promise.all([
+  const [studentCount, insightSubjects, chapterSlices] = await Promise.all([
     countDistinctStudents(subjects.map((s) => s.id)),
     buildInsightSubjects(subjects),
+    getChapterBreakdown(teacher.id),
   ]);
 
   const totals = subjects.reduce(
@@ -44,7 +46,6 @@ export default async function DashboardPage() {
         eyebrow={today}
         title={`${greeting()}, ${teacher.username}`}
         description="Voici le résumé de vos classes."
-        actions={<SubjectFormDialog />}
       />
 
       {subjects.length === 0 ? (
@@ -87,6 +88,7 @@ export default async function DashboardPage() {
                       <TableHead>Matière</TableHead>
                       <TableHead>Code</TableHead>
                       <TableHead className="text-right">Élèves</TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">Chapitres</TableHead>
                       <TableHead className="hidden text-right sm:table-cell">Cours</TableHead>
                       <TableHead className="hidden text-right sm:table-cell">Devoirs</TableHead>
                       <TableHead className="hidden md:table-cell">Réussite</TableHead>
@@ -108,6 +110,7 @@ export default async function DashboardPage() {
                           <SubjectCodeChip code={s.code} />
                         </TableCell>
                         <TableCell className="text-right font-semibold tabular-nums">{s.students}</TableCell>
+                        <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.chapters}</TableCell>
                         <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.resources}</TableCell>
                         <TableCell className="hidden text-right tabular-nums sm:table-cell">{s.assignments}</TableCell>
                         <TableCell className="hidden min-w-40 md:table-cell">
@@ -139,6 +142,19 @@ export default async function DashboardPage() {
               </CardContent>
             </Card>
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Cours par chapitre</CardTitle>
+              <CardDescription>Le nombre de cours dans chaque chapitre de la matière.</CardDescription>
+            </CardHeader>
+            <CardContent className="max-w-3xl">
+              <ChaptersDonutPicker
+                subjects={subjects.map((s) => ({ id: s.id, name: s.name, level: s.level }))}
+                slices={chapterSlices}
+              />
+            </CardContent>
+          </Card>
 
           <section className="grid grid-cols-1 gap-4">
             <div>

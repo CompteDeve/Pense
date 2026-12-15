@@ -7,7 +7,8 @@ import { ArrowLeftIcon, ExternalLinkIcon, PencilIcon, Trash2Icon, UserMinusIcon 
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { deleteSubjectAction, getOwnedSubject, removeStudentAction } from "@/lib/actions/subjects";
-import { deleteAssignmentAction, deleteResourceAction } from "@/lib/actions/content";
+import { deleteAssignmentAction, deleteChapterAction, deleteResourceAction } from "@/lib/actions/content";
+import { getSubjectChapters } from "@/lib/chapters";
 import { getSubjectSummaries } from "@/lib/stats";
 import { buildInsightSubjects } from "@/lib/teacher-data";
 import { MAX_UPLOAD_MB } from "@/lib/storage";
@@ -17,13 +18,15 @@ import { ClassInsights } from "@/components/prof/class-insights";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectTabs } from "@/components/prof/subject-tabs";
 import { ResourceDialog } from "@/components/prof/resource-dialog";
+import { ChapterDialog } from "@/components/prof/chapter-dialog";
+import { ChaptersDonut } from "@/components/prof/chapters-donut";
 import { AssignmentDialog } from "@/components/prof/assignment-dialog";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { CopyButton } from "@/components/copy-button";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Params = { params: Promise<{ id: string }> };
@@ -68,7 +71,8 @@ export default async function SubjectPage({ params }: Params) {
 
   const [summary] = (await getSubjectSummaries(teacher.id)).filter((s) => s.id === subject.id);
 
-  const [resources, assignmentRows, exerciseRows, students, [insightSubject]] = await Promise.all([
+  const [chapters, resources, assignmentRows, exerciseRows, students, [insightSubject]] = await Promise.all([
+    getSubjectChapters(subject.id),
     db.select().from(schema.resources).where(eq(schema.resources.subjectId, subject.id)).orderBy(desc(schema.resources.createdAt)),
     db
       .select({
@@ -112,53 +116,132 @@ export default async function SubjectPage({ params }: Params) {
 
   const invite = `Rejoins ma matière « ${subject.name} » (${subject.level}) sur Pensa avec le code : ${subject.code}`;
 
-  /* ------------------------------ Onglet Cours ------------------------------ */
-  const coursPanel = (
+  /* ---------------------------- Onglet Chapitres ---------------------------- */
+  const resourcesByChapter = new Map<string, typeof resources>();
+  for (const r of resources) {
+    const list = resourcesByChapter.get(r.chapterId) ?? [];
+    list.push(r);
+    resourcesByChapter.set(r.chapterId, list);
+  }
+
+  const chapitresPanel = (
     <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Supports de cours visibles par les élèves de la matière.</p>
-        <ResourceDialog subjectId={subject.id} maxMb={MAX_UPLOAD_MB} />
+        <p className="text-sm text-muted-foreground">Organisez la matière en chapitres. Chaque chapitre contient ses cours, visibles par les élèves.</p>
+        <ChapterDialog subjectId={subject.id} nextNumber={chapters.length + 1} />
       </div>
-      {resources.length === 0 ? (
-        <EmptyState title="Aucun cours pour l'instant" text="Déposez un PDF, un Word, une présentation, une vidéo ou ajoutez un lien." />
+      {chapters.length === 0 ? (
+        <EmptyState
+          title="Aucun chapitre pour l'instant"
+          text="Créez un premier chapitre, puis ajoutez-y vos cours : PDF, Word, présentations, vidéos ou liens."
+        />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {resources.map((r) => {
-            const type = resourceType(r);
-            const href = r.kind === "link" ? r.url! : `/api/fichiers/${r.id}`;
-            return (
-              <div key={r.id} className="flex items-start gap-4 rounded-xl border border-border bg-white p-4 transition hover:border-navy/20">
-                <span className={cn("inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-semibold tracking-wide", type.tone)}>
-                  {type.tag}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <a href={href} target="_blank" rel="noreferrer" className="block truncate font-semibold text-navy hover:text-primary">
-                    {r.title}
-                  </a>
-                  {r.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{r.description}</p>}
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    {r.kind === "link" && <span>{resourceLabel(r)}</span>}
-                    {r.sizeBytes != null && <span>{formatBytes(r.sizeBytes)}</span>}
-                    <span aria-hidden>·</span>
-                    <span>{formatDate(r.createdAt)}</span>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid grid-cols-1 gap-4">
+            {chapters.map((c, index) => {
+              const list = resourcesByChapter.get(c.id) ?? [];
+              return (
+                <section key={c.id} className="rounded-xl border border-border bg-white" aria-labelledby={`ch-${c.id}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold text-navy tabular-nums">
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 id={`ch-${c.id}`} className="font-semibold text-navy">
+                          {c.title}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {list.length} cours{c.description ? ` · ${c.description}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <ResourceDialog
+                        subjectId={subject.id}
+                        chapterId={c.id}
+                        chapterTitle={c.title}
+                        maxMb={MAX_UPLOAD_MB}
+                        trigger={
+                          <Button size="sm" variant="outline">
+                            Ajouter un cours
+                          </Button>
+                        }
+                      />
+                      <ChapterDialog
+                        subjectId={subject.id}
+                        chapter={c}
+                        trigger={
+                          <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Modifier le chapitre">
+                            <PencilIcon />
+                          </Button>
+                        }
+                      />
+                      <ConfirmDelete
+                        action={deleteChapterAction}
+                        fields={{ chapterId: c.id }}
+                        title="Supprimer ce chapitre ?"
+                        description={`« ${c.title} » et ses ${list.length} cours seront supprimés pour tous les élèves.`}
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center">
-                  <Button asChild variant="ghost" size="icon" aria-label="Ouvrir">
-                    <a href={href} target="_blank" rel="noreferrer">
-                      <ExternalLinkIcon />
-                    </a>
-                  </Button>
-                  <ConfirmDelete
-                    action={deleteResourceAction}
-                    fields={{ resourceId: r.id }}
-                    title="Supprimer ce cours ?"
-                    description={`« ${r.title} » sera supprimé pour tous les élèves.`}
-                  />
-                </div>
-              </div>
-            );
-          })}
+                  {list.length === 0 ? (
+                    <p className="px-5 py-6 text-center text-sm text-muted-foreground">Aucun cours dans ce chapitre. Ajoutez un fichier ou un lien.</p>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {list.map((r) => {
+                        const type = resourceType(r);
+                        const href = r.kind === "link" ? r.url! : `/api/fichiers/${r.id}`;
+                        return (
+                          <li key={r.id} className="flex items-center gap-4 px-5 py-3.5">
+                            <span className={cn("inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-semibold tracking-wide", type.tone)}>
+                              {type.tag}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <a href={href} target="_blank" rel="noreferrer" className="block truncate font-medium text-navy hover:text-primary">
+                                {r.title}
+                              </a>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                {r.description && <span className="line-clamp-1">{r.description}</span>}
+                                {r.description && <span aria-hidden>·</span>}
+                                {r.kind === "link" && <span>{resourceLabel(r)}</span>}
+                                {r.sizeBytes != null && <span>{formatBytes(r.sizeBytes)}</span>}
+                                <span aria-hidden>·</span>
+                                <span>{formatDate(r.createdAt)}</span>
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 items-center">
+                              <Button asChild variant="ghost" size="icon" aria-label="Ouvrir">
+                                <a href={href} target="_blank" rel="noreferrer">
+                                  <ExternalLinkIcon />
+                                </a>
+                              </Button>
+                              <ConfirmDelete
+                                action={deleteResourceAction}
+                                fields={{ resourceId: r.id }}
+                                title="Supprimer ce cours ?"
+                                description={`« ${r.title} » sera supprimé pour tous les élèves.`}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+
+          <Card className="xl:sticky xl:top-6">
+            <CardHeader>
+              <CardTitle>Cours par chapitre</CardTitle>
+              <CardDescription>Nombre de cours dans chaque chapitre.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChaptersDonut stacked slices={chapters.map((c) => ({ id: c.id, title: c.title, resources: c.resources }))} />
+            </CardContent>
+          </Card>
         </div>
       )}
     </div>
@@ -373,9 +456,10 @@ export default async function SubjectPage({ params }: Params) {
       </div>
 
       <KpiStrip
-        className="xl:grid-cols-5"
+        className="sm:grid-cols-3 xl:grid-cols-6"
         items={[
           { label: "Élèves", value: summary.students },
+          { label: "Chapitres", value: summary.chapters },
           { label: "Cours", value: summary.resources },
           { label: "Devoirs", value: summary.assignments },
           { label: "Exercices", value: summary.exercises },
@@ -385,9 +469,9 @@ export default async function SubjectPage({ params }: Params) {
 
       <Suspense>
         <SubjectTabs
-          counts={{ cours: resources.length, devoirs: assignmentRows.length, eleves: students.length }}
+          counts={{ chapitres: chapters.length, devoirs: assignmentRows.length, eleves: students.length }}
           panels={{
-            cours: coursPanel,
+            chapitres: chapitresPanel,
             devoirs: devoirsPanel,
             eleves: elevesPanel,
             analyse: <ClassInsights subjects={[insightSubject]} showPicker={false} />,

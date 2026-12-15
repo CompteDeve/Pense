@@ -10,6 +10,7 @@ import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { assistantEnabled, extractAssignment, friendlyError, NO_KEY_MESSAGE, type AssignmentDraft } from "@/lib/assistant";
+import { getOwnedChapter, insertChapter } from "@/lib/chapters";
 import { getOwnedAssistantMessage, getOwnedDraft, NEW_DRAFT_TITLE } from "@/lib/drafts";
 import { renderCoursePdf } from "@/lib/pdf";
 import { UPLOAD_DIR, ensureDir, safeFileName } from "@/lib/storage";
@@ -61,8 +62,22 @@ export async function publishPdfAction(_prev: FormState, formData: FormData): Pr
   if (!subject) return { fieldErrors: { subjectId: "Choisissez une matière." } };
 
   const raw = { title: String(formData.get("title") ?? ""), description: String(formData.get("description") ?? "") || undefined };
+  const values = { title: raw.title, description: raw.description ?? "", newChapter: String(formData.get("newChapter") ?? "") };
   const parsed = publishSchema.safeParse(raw);
-  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: { title: raw.title, description: raw.description ?? "" } };
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values };
+
+  // Chapitre existant, ou nouveau chapitre créé ici
+  const chapterChoice = String(formData.get("chapterId") ?? "");
+  let chapterId: string;
+  if (chapterChoice === "__new__") {
+    const name = values.newChapter.trim();
+    if (name.length < 2 || name.length > 120) return { fieldErrors: { newChapter: "Donnez un titre au nouveau chapitre." }, values };
+    chapterId = (await insertChapter(subject.id, name)).id;
+  } else {
+    const chapter = await getOwnedChapter(chapterChoice, teacher.id, subject.id);
+    if (!chapter) return { fieldErrors: { chapterId: "Choisissez un chapitre." }, values };
+    chapterId = chapter.id;
+  }
 
   const pdf = await renderCoursePdf({
     title: parsed.data.title,
@@ -79,6 +94,7 @@ export async function publishPdfAction(_prev: FormState, formData: FormData): Pr
 
   await db.insert(schema.resources).values({
     subjectId: subject.id,
+    chapterId,
     title: parsed.data.title,
     description: parsed.data.description || null,
     kind: "file",

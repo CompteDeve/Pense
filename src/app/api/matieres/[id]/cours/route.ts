@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getOwnedSubject } from "@/lib/actions/subjects";
+import { getOwnedChapter } from "@/lib/chapters";
 import { ALLOWED_EXTENSIONS, MAX_UPLOAD_MB, UPLOAD_DIR, ensureDir, extensionOf, safeFileName } from "@/lib/storage";
 
 const metaSchema = z.object({
@@ -34,6 +35,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Envoi invalide." }, { status: 400 });
   }
 
+  const chapter = await getOwnedChapter(String(form.get("chapterId") ?? ""), user.id, subject.id);
+  if (!chapter) return NextResponse.json({ error: "Choisissez un chapitre." }, { status: 400 });
+
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "Choisissez un fichier." }, { status: 400 });
   if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
@@ -56,6 +60,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .insert(schema.resources)
     .values({
       subjectId: subject.id,
+      chapterId: chapter.id,
       title: meta.data.title,
       description: meta.data.description || null,
       kind: "file",

@@ -79,6 +79,22 @@ export const enrollments = pgTable(
   (t) => [primaryKey({ columns: [t.subjectId, t.studentId] })],
 );
 
+/** Chapitres d'une matière : chaque chapitre regroupe plusieurs cours. */
+export const chapters = pgTable(
+  "chapters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("chapters_subject_idx").on(t.subjectId, t.position)],
+);
+
 export const resources = pgTable(
   "resources",
   {
@@ -86,6 +102,9 @@ export const resources = pgTable(
     subjectId: uuid("subject_id")
       .notNull()
       .references(() => subjects.id, { onDelete: "cascade" }),
+    chapterId: uuid("chapter_id")
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description"),
     kind: resourceKindEnum("kind").notNull(),
@@ -96,7 +115,7 @@ export const resources = pgTable(
     sizeBytes: integer("size_bytes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("resources_subject_idx").on(t.subjectId)],
+  (t) => [index("resources_subject_idx").on(t.subjectId), index("resources_chapter_idx").on(t.chapterId)],
 );
 
 export const assignments = pgTable(
@@ -207,3 +226,4 @@ export type Assignment = typeof assignments.$inferSelect;
 export type Exercise = typeof exercises.$inferSelect;
 export type CourseDraft = typeof courseDrafts.$inferSelect;
 export type DraftMessage = typeof draftMessages.$inferSelect;
+export type Chapter = typeof chapters.$inferSelect;

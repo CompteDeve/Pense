@@ -4,7 +4,7 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = [
-  { value: "cours", label: "Cours" },
+  { value: "chapitres", label: "Chapitres" },
   { value: "devoirs", label: "Devoirs" },
   { value: "eleves", label: "Élèves" },
   { value: "analyse", label: "Analyse IA" },
@@ -14,14 +14,14 @@ export function SubjectTabs({
   counts,
   panels,
 }: {
-  counts: Record<"cours" | "devoirs" | "eleves", number>;
+  counts: Record<"chapitres" | "devoirs" | "eleves", number>;
   panels: Record<(typeof TABS)[number]["value"], React.ReactNode>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const current = params.get("onglet");
-  const value = TABS.some((t) => t.value === current) ? current! : "cours";
+  const value = TABS.some((t) => t.value === current) ? current! : "chapitres";
 
   return (
     <Tabs value={value} onValueChange={(v) => router.replace(`${pathname}?onglet=${v}`, { scroll: false })}>

@@ -17,19 +17,31 @@ import type { FormState } from "@/lib/validation";
 
 const ACCEPT = ".pdf,.doc,.docx,.odt,.ppt,.pptx,.odp,.xls,.xlsx,.ods,.txt,.md,.csv,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.mov,.mp3,.wav,.m4a,.zip";
 
-export function ResourceDialog({ subjectId, maxMb }: { subjectId: string; maxMb: number }) {
+export function ResourceDialog({
+  subjectId,
+  chapterId,
+  chapterTitle,
+  maxMb,
+  trigger,
+}: {
+  subjectId: string;
+  chapterId: string;
+  chapterTitle: string;
+  maxMb: number;
+  trigger?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"file" | "link">("file");
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>Ajouter un cours</Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button>Ajouter un cours</Button>}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Ajouter un cours</DialogTitle>
-          <DialogDescription>Déposez un fichier (PDF, Word, PowerPoint, vidéo…) ou ajoutez un lien.</DialogDescription>
+          <DialogDescription>
+            Chapitre « {chapterTitle} ». Déposez un fichier (PDF, Word, PowerPoint, vidéo…) ou ajoutez un lien.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist">
           {(
@@ -54,16 +66,16 @@ export function ResourceDialog({ subjectId, maxMb }: { subjectId: string; maxMb:
           ))}
         </div>
         {mode === "file" ? (
-          <FileForm subjectId={subjectId} maxMb={maxMb} onDone={() => setOpen(false)} />
+          <FileForm subjectId={subjectId} chapterId={chapterId} maxMb={maxMb} onDone={() => setOpen(false)} />
         ) : (
-          <LinkForm subjectId={subjectId} onDone={() => setOpen(false)} />
+          <LinkForm subjectId={subjectId} chapterId={chapterId} onDone={() => setOpen(false)} />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function FileForm({ subjectId, maxMb, onDone }: { subjectId: string; maxMb: number; onDone: () => void }) {
+function FileForm({ subjectId, chapterId, maxMb, onDone }: { subjectId: string; chapterId: string; maxMb: number; onDone: () => void }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -90,6 +102,7 @@ function FileForm({ subjectId, maxMb, onDone }: { subjectId: string; maxMb: numb
     if (title.trim().length < 2) return setError("Le titre est obligatoire.");
     const data = new FormData();
     data.set("file", file);
+    data.set("chapterId", chapterId);
     data.set("title", title.trim());
     data.set("description", description.trim());
 
@@ -182,7 +195,7 @@ function FileForm({ subjectId, maxMb, onDone }: { subjectId: string; maxMb: numb
   );
 }
 
-function LinkForm({ subjectId, onDone }: { subjectId: string; onDone: () => void }) {
+function LinkForm({ subjectId, chapterId, onDone }: { subjectId: string; chapterId: string; onDone: () => void }) {
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
     const result = await addLinkResourceAction(prev, formData);
     if (result.ok) {
@@ -197,6 +210,7 @@ function LinkForm({ subjectId, onDone }: { subjectId: string; onDone: () => void
     <form action={action} className="grid grid-cols-1 gap-4" noValidate>
       {state.error && <FormAlert>{state.error}</FormAlert>}
       <input type="hidden" name="subjectId" value={subjectId} />
+      <input type="hidden" name="chapterId" value={chapterId} />
       <FormField label="Lien" htmlFor="url" required error={fe.url} hint="Vidéo YouTube, site, document en ligne…">
         <Input id="url" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" defaultValue={state.values?.url} aria-invalid={!!fe.url} />
       </FormField>

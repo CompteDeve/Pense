@@ -25,18 +25,20 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 
 **Espace professeur**
 - **Matières** : nom*, classe/niveau*, description, couleur. Chaque matière reçoit un **code unique qui ne change jamais** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom).
-- **Cours** : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
+- **Chapitres** : chaque matière est organisée en chapitres (titre, description). On crée un chapitre, puis on ajoute les cours dedans. Un graphique en anneau montre le nombre de cours de chaque chapitre.
+- **Cours** (dans un chapitre) : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
 - **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Règle fixe : l'IA ne donne jamais la réponse.
 - **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
 - **Tableau de bord** :
   - nombre de matières, d'élèves, de cours et de devoirs ;
-  - chaque matière avec son code, ses élèves, ses cours, ses devoirs et son taux de réussite ;
+  - chaque matière avec son code, ses élèves, ses chapitres, ses cours, ses devoirs et son taux de réussite ;
+  - graphique en anneau « Cours par chapitre » pour chaque matière ;
   - graphique par matière ;
   - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;
   - **élèves qui ont besoin d'aide** et **élèves autonomes** ;
   - **conseil de l'IA pour le prochain cours** (Claude). Sans clé API, Pensa donne un conseil simple calculé sans IA.
-- **Assistant de cours (IA)** : le professeur discute avec l'IA, comme dans un chat, pour préparer son cours de A à Z (plan, explications, exemples, exercices, corrigés, évaluation). Il peut poser des questions et demander des changements. Les conversations sont sauvegardées.
-  - **Publier en PDF** : une réponse de l'IA devient un cours PDF propre, ajouté à la matière choisie et visible par les élèves.
+- **Assistant de cours (IA)** : une interface comme ChatGPT (« Nouveau chat » et l'historique des discussions à gauche). Le professeur discute avec l'IA pour préparer son cours de A à Z (plan, explications, exemples, exercices, corrigés, évaluation). Il peut poser des questions et demander des changements. Les conversations sont sauvegardées.
+  - **Publier en PDF** : une réponse de l'IA devient un cours PDF propre, rangé dans un chapitre (existant ou nouveau) de la matière choisie, et visible par les élèves.
   - **Créer un devoir** : l'IA récupère les exercices et les réponses de la réponse ; le formulaire de devoir s'ouvre déjà rempli, le professeur relit puis publie.
   - Cette partie a besoin de `ANTHROPIC_API_KEY`. Sans clé, la page explique comment l'activer.
 

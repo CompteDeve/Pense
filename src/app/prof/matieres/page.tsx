@@ -17,7 +17,6 @@ export default async function SubjectsPage() {
       <PageHeader
         title="Mes matières"
         description={`${subjects.length} matière(s). Cliquez sur une matière pour gérer ses cours, devoirs et élèves.`}
-        actions={<SubjectFormDialog />}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -41,9 +40,10 @@ export default async function SubjectsPage() {
 
               {s.description && <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{s.description}</p>}
 
-              <dl className="mt-5 grid grid-cols-3 divide-x divide-border rounded-lg border border-border">
+              <dl className="mt-5 grid grid-cols-4 divide-x divide-border rounded-lg border border-border">
                 {[
                   [s.students, "élèves"],
+                  [s.chapters, "chapitres"],
                   [s.resources, "cours"],
                   [s.assignments, "devoirs"],
                 ].map(([n, l]) => (

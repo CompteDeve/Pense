@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2Icon, Trash2Icon } from "lucide-react";
@@ -15,12 +14,11 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/validation";
-import { cn } from "@/lib/utils";
+import { Composer, SubjectPill } from "./composer";
 import { Markdown } from "./markdown";
-import { SUGGESTIONS } from "./suggestions";
 
 type ChatMessage = { id: string; role: "user" | "assistant"; content: string };
-type SubjectOption = { id: string; name: string; level: string };
+type SubjectOption = { id: string; name: string; level: string; chapters: { id: string; title: string }[] };
 
 type Props = {
   draft: { id: string; title: string; subjectId: string | null };
@@ -29,9 +27,6 @@ type Props = {
   enabled: boolean;
   autoPrompt?: string;
 };
-
-const NO_KEY =
-  "L'assistant IA n'est pas encore activé. Ajoutez votre clé ANTHROPIC_API_KEY dans le fichier .env, puis redémarrez Pensa.";
 
 function headingOf(markdown: string) {
   const m = markdown.match(/^#{1,3}\s+(.+)$/m);
@@ -49,6 +44,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const autoSent = useRef(false);
   const stickToBottom = useRef(true);
@@ -60,26 +56,29 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
     setMessages(initialMessages);
   }
 
-  useEffect(() => {
-    const onScroll = () => {
-      stickToBottom.current = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   useLayoutEffect(() => {
-    if (stickToBottom.current) window.scrollTo({ top: document.documentElement.scrollHeight });
+    const el = scrollRef.current;
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
-  const subject = subjects.find((s) => s.id === subjectId);
+  function onScroll() {
+    const el = scrollRef.current;
+    if (el) stickToBottom.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 120;
+  }
+
+  function setInput(text: string) {
+    const el = inputRef.current;
+    if (!el) return;
+    el.value = text;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
 
   async function send(text: string) {
     const content = text.trim();
     if (!content || streaming) return;
     if (!enabled) {
       // Le bandeau jaune explique déjà pourquoi : on garde juste le texte
-      if (inputRef.current) inputRef.current.value = content;
+      setInput(content);
       return;
     }
     setError(null);
@@ -87,8 +86,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
     const userMsg: ChatMessage = { id: `tmp-u-${Date.now()}`, role: "user", content };
     const botMsg: ChatMessage = { id: `tmp-a-${Date.now()}`, role: "assistant", content: "" };
     setMessages((m) => [...m, userMsg, botMsg]);
-    if (inputRef.current) inputRef.current.value = "";
-    autoGrow();
+    setInput("");
     setStreaming(true);
 
     const controller = new AbortController();
@@ -113,14 +111,12 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
         setMessages((m) => m.map((x) => (x.id === botMsg.id ? { ...x, content: x.content + chunk } : x)));
       }
     } catch (e) {
-      if (controller.signal.aborted) {
-        // Arrêt demandé : on garde ce qui a déjà été écrit
-      } else {
+      if (!controller.signal.aborted) {
         setMessages((m) => m.filter((x) => x.id !== userMsg.id && x.id !== botMsg.id));
         setError(e instanceof Error ? e.message : "Une erreur est survenue.");
-        if (inputRef.current) inputRef.current.value = content;
-        autoGrow();
+        setInput(content);
       }
+      // Arrêt demandé : on garde ce qui a déjà été écrit
     } finally {
       abortRef.current = null;
       setStreaming(false);
@@ -128,7 +124,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
     }
   }
 
-  // Demande écrite sur la page précédente : envoyée une seule fois
+  // Demande écrite sur la page « Nouveau chat » : envoyée une seule fois
   useEffect(() => {
     if (autoPrompt && !autoSent.current) {
       autoSent.current = true;
@@ -138,13 +134,6 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function autoGrow() {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }
-
   function changeSubject(value: string) {
     setSubjectId(value);
     startTransition(() => setDraftSubjectAction(draft.id, value));
@@ -152,7 +141,7 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
 
   async function prepareAssignment(msg: ChatMessage) {
     if (!subjectId) {
-      toast.error("Choisissez d'abord une matière en haut de la page.");
+      toast.error("Choisissez d'abord une matière, en bas à gauche de la zone de message.");
       return;
     }
     setPreparingId(msg.id);
@@ -177,83 +166,47 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
   const lastId = messages[messages.length - 1]?.id;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link href="/prof/assistant" className="text-sm text-muted-foreground hover:text-navy">
-            ← Assistant de cours
-          </Link>
-          <h1 className="mt-1 truncate text-xl font-bold tracking-tight text-navy sm:text-2xl">{draft.title}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="chat-subject" className="sr-only">
-            Matière
-          </label>
-          <NativeSelect id="chat-subject" value={subjectId} onChange={(e) => changeSubject(e.target.value)} className="h-9 w-56 text-sm">
-            <option value="">Choisir une matière</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} — {s.level}
-              </option>
-            ))}
-          </NativeSelect>
-          <form
-            action={deleteDraftAction}
-            onSubmit={(e) => {
-              if (!confirm("Supprimer cette conversation ?")) e.preventDefault();
-            }}
-          >
-            <input type="hidden" name="draftId" value={draft.id} />
-            <Button type="submit" variant="outline" size="icon" className="size-9 text-muted-foreground hover:text-destructive" aria-label="Supprimer la conversation">
-              <Trash2Icon />
-            </Button>
-          </form>
-        </div>
+    <div className="flex h-full flex-col">
+      {/* Barre du haut */}
+      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4 sm:px-5">
+        <h1 className="min-w-0 truncate text-sm font-semibold text-navy sm:text-base" title={draft.title}>
+          {draft.title}
+        </h1>
+        <form
+          action={deleteDraftAction}
+          onSubmit={(e) => {
+            if (!confirm("Supprimer cette discussion ?")) e.preventDefault();
+          }}
+        >
+          <input type="hidden" name="draftId" value={draft.id} />
+          <Button type="submit" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" aria-label="Supprimer la discussion">
+            <Trash2Icon />
+          </Button>
+        </form>
       </div>
 
-      {!enabled && (
-        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{NO_KEY}</div>
-      )}
-
-      <div className="mt-6 flex flex-col gap-6 pb-6" aria-live="polite">
-        {messages.length === 0 && (
-          <div className="rounded-xl border border-dashed border-input bg-white px-6 py-10 text-center">
-            <p className="font-semibold text-navy">Que voulez-vous préparer ?</p>
-            <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
-              Décrivez votre cours, posez une question ou choisissez une idée. L&apos;IA vous aide jusqu&apos;au document final.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  onClick={() => {
-                    if (!inputRef.current) return;
-                    inputRef.current.value = s.prompt;
-                    autoGrow();
-                    inputRef.current.focus();
-                    const at = s.prompt.indexOf("[thème]");
-                    if (at >= 0) inputRef.current.setSelectionRange(at, at + 7);
-                  }}
-                  className="cursor-pointer rounded-full border border-border bg-white px-3 py-1.5 text-xs font-medium text-navy transition-colors hover:border-primary hover:bg-secondary"
-                >
-                  {s.label}
-                </button>
-              ))}
+      {/* Messages */}
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6" aria-live="polite">
+          {!enabled && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              L&apos;assistant IA n&apos;est pas encore activé. Ajoutez votre clé ANTHROPIC_API_KEY dans le fichier .env, puis redémarrez Pensa.
             </div>
-          </div>
-        )}
+          )}
 
-        {messages.map((m) =>
-          m.role === "user" ? (
-            <div key={m.id} className="flex justify-end">
-              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-white">
-                {m.content}
+          {messages.length === 0 && enabled && (
+            <p className="py-16 text-center text-sm text-muted-foreground">Écrivez votre premier message ci-dessous.</p>
+          )}
+
+          {messages.map((m) =>
+            m.role === "user" ? (
+              <div key={m.id} className="flex justify-end">
+                <div className="max-w-[85%] rounded-3xl bg-secondary px-5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-navy">
+                  {m.content}
+                </div>
               </div>
-            </div>
-          ) : (
-            <article key={m.id} className="rounded-xl border border-border bg-white">
-              <div className="px-5 py-4 sm:px-6 sm:py-5">
+            ) : (
+              <article key={m.id} className="group">
                 {m.content ? (
                   <Markdown>{m.content}</Markdown>
                 ) : (
@@ -262,66 +215,55 @@ export function AssistantChat({ draft, initialMessages, subjects, enabled, autoP
                     L&apos;IA prépare sa réponse…
                   </p>
                 )}
-              </div>
-              {m.content && !(streaming && m.id === lastId) && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5 sm:px-5">
-                  <Button size="sm" variant="ghost" onClick={() => copy(m.content)}>
-                    Copier
-                  </Button>
-                  <Button size="sm" variant="outline" disabled={m.id.startsWith("tmp-")} onClick={() => setPublishFor(m)}>
-                    Publier en PDF
-                  </Button>
-                  <Button size="sm" variant="outline" disabled={m.id.startsWith("tmp-") || preparingId !== null} onClick={() => prepareAssignment(m)}>
-                    {preparingId === m.id && <Loader2Icon className="animate-spin" />}
-                    {preparingId === m.id ? "Préparation du devoir…" : "Créer un devoir"}
-                  </Button>
-                </div>
-              )}
-            </article>
-          ),
-        )}
+                {m.content && !(streaming && m.id === lastId) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => copy(m.content)}>
+                      Copier
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-8" disabled={m.id.startsWith("tmp-")} onClick={() => setPublishFor(m)}>
+                      Publier en PDF
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8"
+                      disabled={m.id.startsWith("tmp-") || preparingId !== null}
+                      onClick={() => prepareAssignment(m)}
+                    >
+                      {preparingId === m.id && <Loader2Icon className="animate-spin" />}
+                      {preparingId === m.id ? "Préparation du devoir…" : "Créer un devoir"}
+                    </Button>
+                  </div>
+                )}
+              </article>
+            ),
+          )}
 
-        {error && <FormAlert>{error}</FormAlert>}
+          {error && <FormAlert>{error}</FormAlert>}
+        </div>
       </div>
 
-      <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-muted via-muted to-transparent px-1 pt-4 pb-4">
+      {/* Zone d'écriture */}
+      <div className="shrink-0 px-4 pt-2 pb-4 sm:px-6">
         <form
+          className="mx-auto w-full max-w-3xl"
           onSubmit={(e) => {
             e.preventDefault();
             void send(inputRef.current?.value ?? "");
           }}
-          className="rounded-xl border border-input bg-white shadow-[0_8px_30px_-12px_rgba(15,27,61,0.25)] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/50"
         >
-          <label htmlFor="chat-input" className="sr-only">
-            Votre message
-          </label>
-          <Textarea
-            id="chat-input"
-            ref={inputRef}
-            rows={2}
-            maxLength={20000}
-            placeholder={subject ? `Votre message pour le cours de ${subject.name}…` : "Votre message…"}
-            onInput={autoGrow}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send(e.currentTarget.value);
-              }
-            }}
-            className="max-h-60 min-h-14 resize-none border-0 bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0"
+          <Composer
+            inputRef={inputRef}
+            placeholder="Demander à l'assistant de cours"
+            onEnter={() => void send(inputRef.current?.value ?? "")}
+            streaming={streaming}
+            onStop={() => abortRef.current?.abort()}
+            disabled={!enabled}
+            left={<SubjectPill subjects={subjects} value={subjectId} onChange={changeSubject} />}
           />
-          <div className="flex items-center justify-between gap-3 px-3 pb-3">
-            <p className="hidden text-xs text-muted-foreground sm:block">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</p>
-            {streaming ? (
-              <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => abortRef.current?.abort()}>
-                Arrêter
-              </Button>
-            ) : (
-              <Button type="submit" size="sm" className="ml-auto" disabled={!enabled}>
-                Envoyer
-              </Button>
-            )}
-          </div>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            L&apos;IA peut se tromper. Relisez toujours avant de publier pour vos élèves.
+          </p>
         </form>
       </div>
 
@@ -364,6 +306,9 @@ function PublishDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const [subjectId, setSubjectId] = useState(defaultSubjectId);
+  const chapters = subjects.find((s) => s.id === subjectId)?.chapters ?? [];
+  const [chapterId, setChapterId] = useState(chapters[0]?.id ?? "__new__");
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
     const result = await publishPdfAction(prev, formData);
     if (result.ok) {
@@ -372,6 +317,7 @@ function PublishDialog({
         action: target ? { label: "Voir", onClick: () => router.push(`/prof/matieres/${target}`) } : undefined,
       });
       onClose();
+      router.refresh();
     }
     return result;
   }, {});
@@ -382,13 +328,22 @@ function PublishDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Publier en PDF</DialogTitle>
-          <DialogDescription>Le texte de l&apos;IA devient un cours PDF, visible par les élèves de la matière.</DialogDescription>
+          <DialogDescription>Le texte de l&apos;IA devient un cours PDF, rangé dans un chapitre de la matière et visible par les élèves.</DialogDescription>
         </DialogHeader>
         <form action={action} className="grid grid-cols-1 gap-4" noValidate>
           {state.error && <FormAlert>{state.error}</FormAlert>}
           <input type="hidden" name="messageId" value={message.id} />
           <FormField label="Matière" htmlFor="p-subject" required error={fe.subjectId}>
-            <NativeSelect id="p-subject" name="subjectId" defaultValue={defaultSubjectId} aria-invalid={!!fe.subjectId}>
+            <NativeSelect
+              id="p-subject"
+              name="subjectId"
+              value={subjectId}
+              onChange={(e) => {
+                setSubjectId(e.target.value);
+                setChapterId(subjects.find((s) => s.id === e.target.value)?.chapters[0]?.id ?? "__new__");
+              }}
+              aria-invalid={!!fe.subjectId}
+            >
               <option value="">Choisir une matière</option>
               {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -397,13 +352,30 @@ function PublishDialog({
               ))}
             </NativeSelect>
           </FormField>
+          {subjectId && (
+            <FormField label="Chapitre" htmlFor="p-chapter" required error={fe.chapterId}>
+              <NativeSelect id="p-chapter" name="chapterId" value={chapterId} onChange={(e) => setChapterId(e.target.value)}>
+                {chapters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+                <option value="__new__">+ Nouveau chapitre…</option>
+              </NativeSelect>
+            </FormField>
+          )}
+          {subjectId && chapterId === "__new__" && (
+            <FormField label="Titre du nouveau chapitre" htmlFor="p-newch" required error={fe.newChapter}>
+              <Input id="p-newch" name="newChapter" defaultValue={state.values?.newChapter ?? defaultTitle} maxLength={120} aria-invalid={!!fe.newChapter} />
+            </FormField>
+          )}
           <FormField label="Titre du cours" htmlFor="p-title" required error={fe.title}>
             <Input id="p-title" name="title" defaultValue={state.values?.title ?? defaultTitle} maxLength={120} aria-invalid={!!fe.title} />
           </FormField>
           <FormField label="Description" htmlFor="p-desc" hint="Facultatif." error={fe.description}>
             <Textarea id="p-desc" name="description" rows={2} defaultValue={state.values?.description} maxLength={500} />
           </FormField>
-          <DialogFooter className={cn("mt-2")}>
+          <DialogFooter className="mt-2">
             <Button type="button" variant="outline" onClick={onClose}>
               Annuler
             </Button>

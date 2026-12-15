@@ -22,17 +22,28 @@ export default async function DraftPage({
   const draft = await getOwnedDraft(id, teacher.id);
   if (!draft) notFound();
 
-  const [messages, subjects] = await Promise.all([
+  const [messages, subjectRows, chapterRows] = await Promise.all([
     getDraftMessages(draft.id),
     db
       .select({ id: schema.subjects.id, name: schema.subjects.name, level: schema.subjects.level })
       .from(schema.subjects)
       .where(eq(schema.subjects.teacherId, teacher.id))
       .orderBy(asc(schema.subjects.name)),
+    db
+      .select({ id: schema.chapters.id, title: schema.chapters.title, subjectId: schema.chapters.subjectId })
+      .from(schema.chapters)
+      .innerJoin(schema.subjects, eq(schema.subjects.id, schema.chapters.subjectId))
+      .where(eq(schema.subjects.teacherId, teacher.id))
+      .orderBy(asc(schema.chapters.position), asc(schema.chapters.createdAt)),
   ]);
+  const subjects = subjectRows.map((s) => ({
+    ...s,
+    chapters: chapterRows.filter((c) => c.subjectId === s.id).map(({ id, title }) => ({ id, title })),
+  }));
 
   return (
     <AssistantChat
+      key={draft.id}
       draft={{ id: draft.id, title: draft.title, subjectId: draft.subjectId }}
       initialMessages={messages.map((m) => ({ id: m.id, role: m.role, content: m.content }))}
       subjects={subjects}

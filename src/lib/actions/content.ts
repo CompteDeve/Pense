@@ -5,9 +5,62 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
+import { getOwnedChapter, insertChapter } from "@/lib/chapters";
 import { removeStored } from "@/lib/storage";
 import { fieldErrorsFrom, type FormState } from "@/lib/validation";
 import { getOwnedSubject } from "./subjects";
+
+/* -------------------------------- Chapitres ------------------------------- */
+
+const chapterSchema = z.object({
+  title: z.string().trim().min(2, "Le titre du chapitre est obligatoire.").max(120, "120 caractères maximum."),
+  description: z.string().trim().max(500, "500 caractères maximum.").optional(),
+});
+
+export async function createChapterAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const teacher = await requireTeacher();
+  const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
+  if (!subject) return { error: "Matière introuvable." };
+  const raw = { title: String(formData.get("title") ?? ""), description: String(formData.get("description") ?? "") };
+  const parsed = chapterSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
+
+  await insertChapter(subject.id, parsed.data.title, parsed.data.description);
+  revalidatePath(`/prof/matieres/${subject.id}`);
+  revalidatePath("/prof");
+  return { ok: true, message: "Chapitre créé." };
+}
+
+export async function updateChapterAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const teacher = await requireTeacher();
+  const chapter = await getOwnedChapter(String(formData.get("chapterId") ?? ""), teacher.id);
+  if (!chapter) return { error: "Chapitre introuvable." };
+  const raw = { title: String(formData.get("title") ?? ""), description: String(formData.get("description") ?? "") };
+  const parsed = chapterSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values: raw };
+
+  await db
+    .update(schema.chapters)
+    .set({ title: parsed.data.title, description: parsed.data.description || null })
+    .where(eq(schema.chapters.id, chapter.id));
+  revalidatePath(`/prof/matieres/${chapter.subjectId}`);
+  revalidatePath("/prof");
+  return { ok: true, message: "Chapitre modifié." };
+}
+
+export async function deleteChapterAction(formData: FormData) {
+  const teacher = await requireTeacher();
+  const chapter = await getOwnedChapter(String(formData.get("chapterId") ?? ""), teacher.id);
+  if (!chapter) return;
+  const files = await db
+    .select({ storagePath: schema.resources.storagePath })
+    .from(schema.resources)
+    .where(eq(schema.resources.chapterId, chapter.id));
+  await db.delete(schema.chapters).where(eq(schema.chapters.id, chapter.id));
+  await Promise.all(files.map((f) => removeStored(f.storagePath)));
+  revalidatePath(`/prof/matieres/${chapter.subjectId}`);
+  revalidatePath("/prof");
+}
 
 /* ------------------------------ Cours (liens) ----------------------------- */
 
@@ -21,6 +74,8 @@ export async function addLinkResourceAction(_prev: FormState, formData: FormData
   const teacher = await requireTeacher();
   const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
   if (!subject) return { error: "Matière introuvable." };
+  const chapter = await getOwnedChapter(String(formData.get("chapterId") ?? ""), teacher.id, subject.id);
+  if (!chapter) return { error: "Chapitre introuvable." };
 
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const parsed = linkSchema.safeParse(raw);
@@ -28,6 +83,7 @@ export async function addLinkResourceAction(_prev: FormState, formData: FormData
 
   await db.insert(schema.resources).values({
     subjectId: subject.id,
+    chapterId: chapter.id,
     title: parsed.data.title,
     description: parsed.data.description || null,
     kind: "link",
