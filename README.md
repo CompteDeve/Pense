@@ -45,8 +45,9 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
 - **Tableau de bord** :
   - graphique « Classes par niveau » et graphique « Matières par classe » ;
-  - nombre de matières, d'élèves, de cours et de devoirs ;
-  - tableau « Vos matières » : les 10 plus récentes d'abord (avec la date de création, le code matière et le code d'invitation) ; les flèches en haut et en bas affichent les 10 suivantes ou précédentes ;
+  - nombre de niveaux, de classes, de matières, d'élèves, de cours et de devoirs ;
+  - **devoirs rendus** (dont en retard) et **devoirs non rendus** (dont après la date limite), pour tous les élèves inscrits. Un devoir est « rendu » quand l'élève a fait tous ses exercices ;
+  - tableau « Vos matières » : les 10 plus récentes d'abord (avec la classe, le niveau, le code matière, le code d'invitation et la date de création) ; les flèches en haut et en bas affichent les 10 suivantes ou précédentes ;
   - graphique en anneau « Cours par chapitre » pour chaque matière ;
   - graphique par matière : l'axe affiche le code matière court (pas de texte qui se chevauche) ; le vrai nom s'affiche au survol ou au toucher ;
   - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;

@@ -14,6 +14,10 @@ export type SubjectRow = {
   id: string;
   name: string;
   level: string;
+  /** Classe de la matière (ou l'ancien texte « classe » si elle n'est rattachée à aucune classe). */
+  className: string;
+  /** Niveau de la classe (court), absent si la matière n'a pas de classe. */
+  levelName: string | null;
   color: string;
   code: string;
   shortCode: string;
@@ -80,13 +84,15 @@ export function SubjectsTable({ rows }: { rows: SubjectRow[] }) {
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>{t("Matière")}</TableHead>
+            <TableHead className="hidden md:table-cell">{t("Classe")}</TableHead>
+            <TableHead className="hidden lg:table-cell">{t("Niveau")}</TableHead>
             <TableHead>{t("Code matière")}</TableHead>
-            <TableHead className="hidden md:table-cell">{t("Code d'invitation")}</TableHead>
-            <TableHead className="hidden lg:table-cell">{t("Créée le")}</TableHead>
+            <TableHead className="hidden min-[1400px]:table-cell">{t("Code d'invitation")}</TableHead>
+            <TableHead className="hidden 2xl:table-cell">{t("Créée le")}</TableHead>
             <TableHead className="text-end">{t("Élèves")}</TableHead>
-            <TableHead className="hidden text-end sm:table-cell">{t("Chapitres")}</TableHead>
-            <TableHead className="hidden text-end sm:table-cell">{t("Cours")}</TableHead>
-            <TableHead className="hidden text-end sm:table-cell">{t("Devoirs")}</TableHead>
+            <TableHead className="hidden text-end xl:table-cell">{t("Chapitres")}</TableHead>
+            <TableHead className="hidden text-end xl:table-cell">{t("Cours")}</TableHead>
+            <TableHead className="hidden text-end xl:table-cell">{t("Devoirs")}</TableHead>
             <TableHead className="hidden xl:table-cell">{t("Réussite")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -100,23 +106,37 @@ export function SubjectsTable({ rows }: { rows: SubjectRow[] }) {
                     <span className="block truncate font-semibold text-navy group-hover:text-primary" title={s.name}>
                       {s.name}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">{s.level}</span>
+                    <span className="block truncate text-xs text-muted-foreground lg:hidden">
+                      {s.levelName ? `${s.className} · ${s.levelName}` : s.className}
+                    </span>
                   </span>
                 </Link>
+              </TableCell>
+              <TableCell className="hidden max-w-44 md:table-cell">
+                <span className="block truncate text-sm text-foreground/80" title={s.className}>
+                  {s.className}
+                </span>
+              </TableCell>
+              <TableCell className="hidden lg:table-cell">
+                {s.levelName ? (
+                  <span className="inline-flex whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-navy">{s.levelName}</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">—</span>
+                )}
               </TableCell>
               <TableCell>
                 <span className="inline-flex rounded-md bg-secondary px-2 py-1 font-mono text-xs font-semibold tracking-wider text-navy">
                   {s.shortCode}
                 </span>
               </TableCell>
-              <TableCell className="hidden md:table-cell">
+              <TableCell className="hidden min-[1400px]:table-cell">
                 <SubjectCodeChip code={s.code} />
               </TableCell>
-              <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{formatDate(s.createdAt, false, intl)}</TableCell>
+              <TableCell className="hidden whitespace-nowrap text-muted-foreground 2xl:table-cell">{formatDate(s.createdAt, false, intl)}</TableCell>
               <TableCell className="text-end font-semibold tabular-nums">{s.students}</TableCell>
-              <TableCell className="hidden text-end tabular-nums sm:table-cell">{s.chapters}</TableCell>
-              <TableCell className="hidden text-end tabular-nums sm:table-cell">{s.resources}</TableCell>
-              <TableCell className="hidden text-end tabular-nums sm:table-cell">{s.assignments}</TableCell>
+              <TableCell className="hidden text-end tabular-nums xl:table-cell">{s.chapters}</TableCell>
+              <TableCell className="hidden text-end tabular-nums xl:table-cell">{s.resources}</TableCell>
+              <TableCell className="hidden text-end tabular-nums xl:table-cell">{s.assignments}</TableCell>
               <TableCell className="hidden min-w-36 xl:table-cell">
                 {s.successRate === null ? (
                   <span className="text-xs text-muted-foreground">—</span>

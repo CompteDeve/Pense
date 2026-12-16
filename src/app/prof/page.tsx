@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireTeacher } from "@/lib/auth/session";
-import { countDistinctStudents, getChapterBreakdown, getSubjectSummaries } from "@/lib/stats";
+import { countDistinctStudents, getChapterBreakdown, getHandInCounts, getSubjectSummaries } from "@/lib/stats";
 import { getClassOptions, getTeacherLevels } from "@/lib/school";
 import { ClassesPerLevelChart, SubjectsPerClassChart } from "@/components/prof/school-charts";
 import { buildInsightSubjects } from "@/lib/teacher-data";
@@ -29,14 +29,21 @@ export default async function DashboardPage() {
   const teacher = await requireTeacher();
   const { t, intl } = await getI18n();
   const subjects = await getSubjectSummaries(teacher.id);
-  const [studentCount, insightSubjects, chapterSlices, levels, classOptions] = await Promise.all([
+  const [studentCount, insightSubjects, chapterSlices, levels, classOptions, handIn] = await Promise.all([
     countDistinctStudents(subjects.map((s) => s.id)),
     buildInsightSubjects(subjects),
     getChapterBreakdown(teacher.id),
     getTeacherLevels(teacher.id),
     getClassOptions(teacher.id),
+    getHandInCounts(teacher.id),
   ]);
-  const allClasses = levels.flatMap((l) => l.classes.map((c) => ({ ...c, levelLabel: l.label, color: l.color })));
+  const allClasses = levels.flatMap((l) => l.classes.map((c) => ({ ...c, levelLabel: l.label, levelShort: l.short, color: l.color })));
+  const classById = new Map(allClasses.map((c) => [c.id, c]));
+  // Pour le tableau : la classe et le niveau de chaque matière
+  const tableRows = subjects.map((s) => {
+    const c = s.classId ? classById.get(s.classId) : undefined;
+    return { ...s, className: c?.label ?? s.level, levelName: c?.levelShort ?? null };
+  });
 
   const totals = subjects.reduce(
     (acc, s) => ({
@@ -117,10 +124,14 @@ export default async function DashboardPage() {
         <>
           <KpiStrip
             items={[
+              { label: t("Niveaux"), value: levels.length, hint: t("Sur 4 possibles") },
+              { label: t("Classes"), value: allClasses.length, hint: t("Dans tous vos niveaux") },
               { label: t("Matières"), value: subjects.length, hint: t("Chacune avec son code unique") },
               { label: t("Élèves"), value: studentCount, hint: t("Élèves différents inscrits") },
               { label: t("Cours déposés"), value: totals.resources, hint: t("PDF, Word, vidéos, liens…") },
               { label: t("Devoirs"), value: totals.assignments, hint: t("{n} exercice(s) au total", { n: totals.exercises }) },
+              { label: t("Devoirs rendus"), value: handIn.handedIn, hint: t("Dont {n} en retard", { n: handIn.late }) },
+              { label: t("Devoirs non rendus"), value: handIn.missing, hint: t("Dont {n} après la date limite", { n: handIn.overdue }) },
             ]}
           />
 
@@ -139,7 +150,7 @@ export default async function DashboardPage() {
               </Button>
             </CardHeader>
             <CardContent className="px-2">
-              <SubjectsTable rows={subjects} />
+              <SubjectsTable rows={tableRows} />
             </CardContent>
           </Card>
 

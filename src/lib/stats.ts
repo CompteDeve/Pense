@@ -174,3 +174,47 @@ export async function getLatestAdvice(subjectIds: string[]) {
     .orderBy(aiAdvice.subjectId, desc(aiAdvice.createdAt));
   return new Map(rows.map((r) => [r.subjectId, r]));
 }
+
+export type HandInCounts = {
+  /** Devoirs rendus (élève × devoir, tous les exercices faits). */
+  handedIn: number;
+  /** Dont rendus après la date limite. */
+  late: number;
+  /** Devoirs pas encore rendus par les élèves inscrits. */
+  missing: number;
+  /** Dont la date limite est déjà passée. */
+  overdue: number;
+};
+
+/** Devoirs rendus / non rendus, pour tous les devoirs (avec exercices) et tous les élèves inscrits du professeur. */
+export async function getHandInCounts(teacherId: string): Promise<HandInCounts> {
+  const res = await db.execute<{ expected: number; handed: number; late: number; overdue: number }>(sql`
+    with ex as (
+      select a.id, a.subject_id, a.due_at, count(x.id)::int as n
+      from assignments a
+      join subjects s on s.id = a.subject_id
+      join exercises x on x.assignment_id = a.id
+      where s.teacher_id = ${teacherId}
+      group by a.id
+    ),
+    done as (
+      select t.assignment_id, t.student_id, count(distinct t.exercise_id)::int as d, max(t.created_at) as last
+      from attempts t
+      join ex on ex.id = t.assignment_id
+      group by t.assignment_id, t.student_id
+    )
+    select
+      count(*)::int as expected,
+      (count(*) filter (where done.d >= ex.n))::int as handed,
+      (count(*) filter (where done.d >= ex.n and ex.due_at is not null and done.last > ex.due_at))::int as late,
+      (count(*) filter (where (done.d is null or done.d < ex.n) and ex.due_at < now()))::int as overdue
+    from ex
+    join enrollments e on e.subject_id = ex.subject_id
+    left join done on done.assignment_id = ex.id and done.student_id = e.student_id
+  `);
+  const row = (Array.isArray(res) ? res[0] : (res as unknown as { rows: Record<string, number>[] }).rows?.[0]) ?? {};
+  const n = (v: unknown) => Number(v ?? 0);
+  const expected = n(row.expected);
+  const handedIn = n(row.handed);
+  return { handedIn, late: n(row.late), missing: Math.max(0, expected - handedIn), overdue: n(row.overdue) };
+}
