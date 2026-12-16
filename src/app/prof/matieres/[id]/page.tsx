@@ -19,6 +19,9 @@ import { EmptyState, KpiStrip } from "@/components/prof/page-parts";
 import { ClassInsights } from "@/components/prof/class-insights";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectTabs } from "@/components/prof/subject-tabs";
+import { resourceLabel, resourceType } from "@/lib/resource-type";
+import { assignmentStatus } from "@/lib/assignment-status";
+import { StatusBadge } from "@/components/status-badge";
 import { ResourceDialog } from "@/components/prof/resource-dialog";
 import { ChapterDialog } from "@/components/prof/chapter-dialog";
 import { AssignmentDialog } from "@/components/prof/assignment-dialog";
@@ -31,7 +34,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getI18n, getT } from "@/lib/i18n/server";
 import { translateClassText } from "@/lib/levels";
-import type { TFunction } from "@/lib/i18n/translate-core";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -41,31 +43,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const subject = await getOwnedSubject(id, teacher.id);
   const t = await getT();
   return { title: subject ? `${subject.name} — ${translateClassText(subject.level, t)}` : t("Matière") };
-}
-
-/** Petite étiquette de type de fichier (PDF, DOCX, MP4…), avec une couleur par famille. */
-function resourceType(r: { kind: string; mimeType: string | null; fileName: string | null }, t: TFunction) {
-  if (r.kind === "link") return { tag: t("LIEN"), tone: "bg-sky-50 text-sky-700" };
-  const m = r.mimeType ?? "";
-  const ext = (r.fileName ?? "").split(".").pop()?.toLowerCase() ?? "";
-  const tag = (ext || "fich").slice(0, 4).toUpperCase();
-  if (ext === "pdf") return { tag, tone: "bg-red-50 text-red-700" };
-  if (["doc", "docx", "odt", "txt", "md"].includes(ext)) return { tag, tone: "bg-blue-50 text-blue-700" };
-  if (["ppt", "pptx", "odp"].includes(ext)) return { tag, tone: "bg-orange-50 text-orange-700" };
-  if (["xls", "xlsx", "ods", "csv"].includes(ext)) return { tag, tone: "bg-emerald-50 text-emerald-700" };
-  if (m.startsWith("video/") || m.startsWith("audio/")) return { tag, tone: "bg-violet-50 text-violet-700" };
-  return { tag, tone: "bg-muted text-muted-foreground" };
-}
-
-function resourceLabel(r: { kind: string; fileName: string | null; url: string | null }, t: TFunction) {
-  if (r.kind === "link") {
-    try {
-      return new URL(r.url!).hostname.replace(/^www\./, "");
-    } catch {
-      return t("Lien");
-    }
-  }
-  return (r.fileName ?? "").split(".").pop()?.toUpperCase() ?? t("Fichier");
 }
 
 export default async function SubjectPage({ params }: Params) {
@@ -79,14 +56,14 @@ export default async function SubjectPage({ params }: Params) {
 
   const [summary] = (await getSubjectSummaries(teacher.id)).filter((s) => s.id === subject.id);
 
-  const [classOptions, chapters, resources, assignmentRows, exerciseRows, students, [insightSubject], fileRows] = await Promise.all([
+  const [classOptions, chapters, resources, assignmentRows, exerciseRows, students, [insightSubject], fileRows, submissionRows] = await Promise.all([
     getClassOptions(teacher.id),
     getSubjectChapters(subject.id),
     db.select().from(schema.resources).where(eq(schema.resources.subjectId, subject.id)).orderBy(desc(schema.resources.createdAt)),
     db
       .select({
         assignment: schema.assignments,
-        studentsDone: sql<number>`(select count(distinct t.student_id) from attempts t where t.assignment_id = "assignments"."id")`.mapWith(Number),
+        studentsDone: sql<number>`(select count(*) from submissions sub where sub.assignment_id = "assignments"."id")`.mapWith(Number),
         total: sql<number>`(select count(*) from attempts t where t.assignment_id = "assignments"."id")`.mapWith(Number),
         correct: sql<number>`(select count(*) from attempts t where t.assignment_id = "assignments"."id" and t.is_correct)`.mapWith(Number),
       })
@@ -120,7 +97,23 @@ export default async function SubjectPage({ params }: Params) {
       .innerJoin(schema.assignments, eq(schema.assignments.id, schema.assignmentFiles.assignmentId))
       .where(eq(schema.assignments.subjectId, subject.id))
       .orderBy(asc(schema.assignmentFiles.createdAt)),
+    db
+      .select({
+        id: schema.submissions.id,
+        assignmentId: schema.submissions.assignmentId,
+        studentId: schema.submissions.studentId,
+        submittedAt: schema.submissions.submittedAt,
+        fileName: schema.submissions.fileName,
+        hasFile: sql<boolean>`${schema.submissions.storagePath} is not null`,
+        answered: sql<number>`(select count(*) from attempts t where t.assignment_id = ${schema.submissions.assignmentId} and t.student_id = ${schema.submissions.studentId})`.mapWith(Number),
+        correct: sql<number>`(select count(*) from attempts t where t.assignment_id = ${schema.submissions.assignmentId} and t.student_id = ${schema.submissions.studentId} and t.is_correct)`.mapWith(Number),
+      })
+      .from(schema.submissions)
+      .innerJoin(schema.assignments, eq(schema.assignments.id, schema.submissions.assignmentId))
+      .where(eq(schema.assignments.subjectId, subject.id)),
   ]);
+  const submissionOf = new Map(submissionRows.map((r) => [`${r.assignmentId}:${r.studentId}`, r]));
+  const now = new Date();
 
   // Fichiers des devoirs : par devoir (fichier du devoir) et par exercice
   const assignmentFileOf = new Map<string, (typeof fileRows)[number]["file"]>();
@@ -300,7 +293,7 @@ export default async function SubjectPage({ params }: Params) {
                       <p className="text-lg font-bold text-navy tabular-nums">
                         {studentsDone}/{students.length}
                       </p>
-                      <p className="text-xs text-muted-foreground">{t("élèves ont commencé")}</p>
+                      <p className="text-xs text-muted-foreground">{t("élèves ont rendu")}</p>
                     </div>
                     <div className="text-end">
                       <p className="text-lg font-bold text-navy tabular-nums">{rate === null ? "—" : `${rate} %`}</p>
@@ -378,6 +371,44 @@ export default async function SubjectPage({ params }: Params) {
                     ))}
                   </ol>
                 </details>
+                )}
+                {students.length > 0 && (
+                  <details className="group rounded-lg border border-border" data-testid="submissions">
+                    <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy">
+                      {t("Voir les rendus")}
+                      <span className="text-xs text-muted-foreground group-open:hidden">{t("Afficher")}</span>
+                      <span className="hidden text-xs text-muted-foreground group-open:inline">{t("Masquer")}</span>
+                    </summary>
+                    <ul className="divide-y divide-border border-t border-border">
+                      {students.map((s) => {
+                        const sub = submissionOf.get(`${a.id}:${s.id}`);
+                        const status = assignmentStatus(a.dueAt, sub?.submittedAt ?? null, now);
+                        return (
+                          <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-sm" data-testid="submission-row">
+                            <span className="min-w-0 flex-1 truncate font-medium text-navy">{s.username}</span>
+                            {sub && (
+                              <span className="text-xs text-muted-foreground">
+                                {formatDate(sub.submittedAt, true, intl)}
+                                {sub.answered > 0 && <> · {t("{correct}/{total} exercices réussis", { correct: sub.correct, total: sub.answered })}</>}
+                              </span>
+                            )}
+                            {sub?.hasFile && (
+                              <a
+                                href={`/api/rendus/fichiers/${sub.id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex max-w-48 items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs font-medium text-navy hover:border-primary/40"
+                              >
+                                <PaperclipIcon className="size-3.5 shrink-0" />
+                                <span className="truncate">{sub.fileName}</span>
+                              </a>
+                            )}
+                            <StatusBadge status={status} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
                 )}
               </CardContent>
             </Card>

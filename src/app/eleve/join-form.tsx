@@ -9,16 +9,19 @@ import { Input } from "@/components/ui/input";
 import type { FormState } from "@/lib/validation";
 import { useT } from "@/lib/i18n/client";
 
-export function JoinForm() {
+export function JoinForm({ onJoined }: { onJoined?: () => void }) {
   const [state, action] = useActionState<FormState, FormData>(joinSubjectAction, {});
   const t = useT();
   useEffect(() => {
-    if (state.ok) toast.success(t(state.message ?? ""));
+    if (state.ok) {
+      toast.success(t(state.message ?? ""));
+      onJoined?.();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast once per result, not when the language changes
   }, [state]);
   return (
     <form action={action} className="grid grid-cols-1 gap-3" noValidate>
-      {state.error && <FormAlert tone="info">{state.error}</FormAlert>}
+      {state.error && <FormAlert tone="info">{t(state.error)}</FormAlert>}
       <div className="flex flex-col gap-3 sm:flex-row">
         <Input
           name="code"

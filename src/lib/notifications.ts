@@ -1,8 +1,8 @@
 import "server-only";
-import { and, countDistinct, desc, eq, gt, inArray, max, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 
-const { users, subjects, enrollments, attempts, assignments, exercises, resources } = schema;
+const { users, subjects, enrollments, attempts, assignments, exercises, resources, submissions } = schema;
 
 export type NotificationKind = "join" | "submitted" | "due" | "resource" | "assignment";
 export type AppNotification = {
@@ -48,8 +48,6 @@ function finish(items: Omit<AppNotification, "unread">[], seen: Date | null): Ap
 export async function getTeacherNotifications(teacherId: string): Promise<AppNotification[]> {
   const from = since();
   const total = sql<number>`(select count(*) from ${exercises} where ${exercises.assignmentId} = ${assignments.id})`.mapWith(Number);
-  const done = countDistinct(attempts.exerciseId);
-  const lastAt = max(attempts.createdAt);
   const [seen, joins, submitted] = await Promise.all([
     seenAt(teacherId),
     db
@@ -60,7 +58,7 @@ export async function getTeacherNotifications(teacherId: string): Promise<AppNot
       .where(and(eq(subjects.teacherId, teacherId), gt(enrollments.joinedAt, from)))
       .orderBy(desc(enrollments.joinedAt))
       .limit(LIMIT),
-    // Devoir rendu = l'élève a travaillé sur tous les exercices du devoir
+    // Devoir rendu = l'élève a cliqué sur « Rendre le devoir »
     db
       .select({
         subjectId: subjects.id,
@@ -70,19 +68,16 @@ export async function getTeacherNotifications(teacherId: string): Promise<AppNot
         dueAt: assignments.dueAt,
         studentId: users.id,
         student: users.username,
-        done,
-        correct: sql<number>`count(distinct case when ${attempts.isCorrect} then ${attempts.exerciseId} end)`.mapWith(Number),
+        correct: sql<number>`(select count(*) from ${attempts} where ${attempts.assignmentId} = ${assignments.id} and ${attempts.studentId} = ${users.id} and ${attempts.isCorrect})`.mapWith(Number),
         total,
-        at: lastAt,
+        at: submissions.submittedAt,
       })
-      .from(attempts)
-      .innerJoin(subjects, eq(subjects.id, attempts.subjectId))
-      .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
-      .innerJoin(users, eq(users.id, attempts.studentId))
-      .where(eq(subjects.teacherId, teacherId))
-      .groupBy(subjects.id, subjects.name, assignments.id, assignments.title, assignments.dueAt, users.id, users.username)
-      .having(and(sql`${lastAt} > ${from.toISOString()}`, sql`${done} >= ${total}`))
-      .orderBy(desc(lastAt))
+      .from(submissions)
+      .innerJoin(assignments, eq(assignments.id, submissions.assignmentId))
+      .innerJoin(subjects, eq(subjects.id, assignments.subjectId))
+      .innerJoin(users, eq(users.id, submissions.studentId))
+      .where(and(eq(subjects.teacherId, teacherId), gt(submissions.submittedAt, from)))
+      .orderBy(desc(submissions.submittedAt))
       .limit(LIMIT),
   ]);
 
@@ -97,7 +92,7 @@ export async function getTeacherNotifications(teacherId: string): Promise<AppNot
         student: j.student,
       })),
       ...submitted.map((w) => {
-        const at = w.at ?? new Date();
+        const at = w.at;
         return {
           id: `submit-${w.assignmentId}-${w.studentId}`,
           kind: "submitted" as const,
@@ -108,8 +103,8 @@ export async function getTeacherNotifications(teacherId: string): Promise<AppNot
           student: w.student,
           dueAt: w.dueAt?.toISOString(),
           late: w.dueAt ? at > w.dueAt : undefined,
-          correct: w.correct,
-          total: w.total,
+          // Pas de score pour un devoir rendu seulement en fichier
+          ...(w.total > 0 ? { correct: w.correct, total: w.total } : {}),
         };
       }),
     ],
@@ -125,16 +120,24 @@ export async function getStudentNotifications(studentId: string): Promise<AppNot
   const [seen, res, asg] = await Promise.all([
     seenAt(studentId),
     db
-      .select({ id: resources.id, title: resources.title, at: resources.createdAt, subject: subjects.name })
+      .select({ id: resources.id, title: resources.title, at: resources.createdAt, subject: subjects.name, subjectId: subjects.id })
       .from(resources)
       .innerJoin(subjects, eq(subjects.id, resources.subjectId))
       .where(and(inArray(resources.subjectId, mine), gt(resources.createdAt, from)))
       .orderBy(desc(resources.createdAt))
       .limit(LIMIT),
     db
-      .select({ id: assignments.id, title: assignments.title, at: assignments.createdAt, dueAt: assignments.dueAt, subject: subjects.name })
+      .select({
+        id: assignments.id,
+        title: assignments.title,
+        at: assignments.createdAt,
+        dueAt: assignments.dueAt,
+        subject: subjects.name,
+        submitted: sql<boolean>`${submissions.id} is not null`,
+      })
       .from(assignments)
       .innerJoin(subjects, eq(subjects.id, assignments.subjectId))
+      .leftJoin(submissions, and(eq(submissions.assignmentId, assignments.id), eq(submissions.studentId, studentId)))
       .where(inArray(assignments.subjectId, mine))
       .orderBy(desc(assignments.createdAt))
       .limit(50),
@@ -142,17 +145,18 @@ export async function getStudentNotifications(studentId: string): Promise<AppNot
   const now = Date.now();
   return finish(
     [
-      ...res.map((r) => ({ id: `res-${r.id}`, kind: "resource" as const, at: r.at.toISOString(), href: "/eleve", subject: r.subject, title: r.title })),
+      ...res.map((r) => ({ id: `res-${r.id}`, kind: "resource" as const, at: r.at.toISOString(), href: `/eleve/matieres/${r.subjectId}?onglet=cours`, subject: r.subject, title: r.title })),
       ...asg
         .filter((a) => a.at > from)
-        .map((a) => ({ id: `asg-${a.id}`, kind: "assignment" as const, at: a.at.toISOString(), href: "/eleve", subject: a.subject, title: a.title })),
+        .map((a) => ({ id: `asg-${a.id}`, kind: "assignment" as const, at: a.at.toISOString(), href: `/eleve/devoirs/${a.id}`, subject: a.subject, title: a.title })),
       ...asg
-        .filter((a) => a.dueAt && a.dueAt.getTime() > now && a.dueAt <= soon)
+        // Rappel seulement pour les devoirs pas encore rendus
+        .filter((a) => !a.submitted && a.dueAt && a.dueAt.getTime() > now && a.dueAt <= soon)
         .map((a) => ({
           id: `due-${a.id}`,
           kind: "due" as const,
           at: new Date(Math.min(now, a.dueAt!.getTime() - SOON_DAYS * 86_400_000)).toISOString(),
-          href: "/eleve",
+          href: `/eleve/devoirs/${a.id}`,
           subject: a.subject,
           title: a.title,
           dueAt: a.dueAt!.toISOString(),

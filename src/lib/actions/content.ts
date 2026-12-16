@@ -1,16 +1,13 @@
 "use server";
 
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { getOwnedChapter, insertChapter } from "@/lib/chapters";
-import { UPLOAD_DIR, ensureDir, removeStored, safeFileName } from "@/lib/storage";
-import { MAX_ASSIGNMENT_FILE_MB, assignmentFileExtension, isAcceptedAssignmentFile } from "@/lib/assignment-files";
+import { removeStored } from "@/lib/storage";
+import { checkAssignmentFile, realFile, storeAssignmentFile } from "@/lib/assignment-upload";
 import { fieldErrorsFrom, type FormState } from "@/lib/validation";
 import { getOwnedSubject } from "./subjects";
 import { msg } from "@/lib/i18n/translate-core";
@@ -145,40 +142,6 @@ const assignmentSchema = z.object({
   message: msg("Ajoutez au moins un exercice, ou le fichier du devoir."),
 });
 
-const MIME_BY_EXT: Record<string, string> = {
-  pdf: "application/pdf",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-  gif: "image/gif",
-};
-
-/** Un fichier envoyé par le formulaire (les champs fichier vides arrivent comme un fichier de 0 octet). */
-function realFile(v: FormDataEntryValue | null | undefined): File | null {
-  return v instanceof File && v.size > 0 ? v : null;
-}
-
-function checkAssignmentFile(file: File): string | null {
-  if (!isAcceptedAssignmentFile(file.name)) return msg("Seuls les PDF et les images (PNG, JPG, WEBP, GIF) sont acceptés.");
-  if (file.size > MAX_ASSIGNMENT_FILE_MB * 1024 * 1024) return msg("Fichier trop lourd : 10 Mo maximum par fichier.");
-  return null;
-}
-
-/** Enregistre le fichier dans le dossier de la matière et renvoie ses informations. */
-async function storeAssignmentFile(subjectId: string, file: File) {
-  const storedName = `${randomUUID()}-${safeFileName(file.name)}`;
-  const storagePath = path.posix.join(subjectId, "devoirs", storedName);
-  await ensureDir(path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, subjectId, "devoirs"));
-  await writeFile(path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, storagePath), Buffer.from(await file.arrayBuffer()));
-  return {
-    storagePath,
-    fileName: file.name.slice(0, 200),
-    mimeType: MIME_BY_EXT[assignmentFileExtension(file.name)] ?? "application/octet-stream",
-    fileSize: file.size,
-  };
-}
-
 export async function createAssignmentAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
   const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
@@ -285,8 +248,13 @@ export async function deleteAssignmentAction(formData: FormData) {
     .select({ storagePath: schema.assignmentFiles.storagePath })
     .from(schema.assignmentFiles)
     .where(eq(schema.assignmentFiles.assignmentId, assignmentId));
+  // Travaux rendus par les élèves (fichiers)
+  const work = await db
+    .select({ storagePath: schema.submissions.storagePath })
+    .from(schema.submissions)
+    .where(eq(schema.submissions.assignmentId, assignmentId));
   await db.delete(schema.assignments).where(eq(schema.assignments.id, assignmentId));
-  await Promise.all(files.map((f) => removeStored(f.storagePath)));
+  await Promise.all([...files, ...work].map((f) => removeStored(f.storagePath)));
   revalidatePath(`/prof/matieres/${row.subjectId}`);
   revalidatePath("/prof");
 }

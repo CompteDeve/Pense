@@ -230,9 +230,48 @@ export const attempts = pgTable(
     isCorrect: boolean("is_correct").notNull(),
     hintsUsed: integer("hints_used").notNull().default(0),
     errorTag: text("error_tag"),
+    /** Réponse écrite par l'élève. */
+    answer: text("answer"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("attempts_subject_idx").on(t.subjectId), index("attempts_student_idx").on(t.studentId)],
+);
+
+/** Devoir rendu par un élève (une seule fois par devoir), avec un fichier facultatif (photo ou PDF de son travail). */
+export const submissions = pgTable(
+  "submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    storagePath: text("storage_path"),
+    fileName: text("file_name"),
+    mimeType: text("mime_type"),
+    fileSize: integer("file_size"),
+  },
+  (t) => [uniqueIndex("submissions_assignment_student_idx").on(t.assignmentId, t.studentId), index("submissions_student_idx").on(t.studentId)],
+);
+
+/** Indices donnés par l'IA à un élève sur un exercice (le nombre est limité par le devoir). */
+export const hintRequests = pgTable(
+  "hint_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    hint: text("hint").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("hint_requests_student_exercise_idx").on(t.studentId, t.exerciseId)],
 );
 
 /** Conseils générés par l'IA pour le professeur. */

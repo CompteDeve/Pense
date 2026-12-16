@@ -12,7 +12,7 @@
 - **L'élève** fait ses exercices avec un tuteur IA qui **ne donne jamais la réponse** : seulement des indices.
 - **Le professeur** voit **les erreurs de toute la classe**, **qui a besoin d'aide**, et l'IA lui dit **quoi revoir demain**.
 
-Cette version contient **l'espace professeur complet**. L'espace élève permet pour l'instant de créer un compte et de rejoindre une matière avec un code.
+Cette version contient **l'espace professeur** et **l'espace élève** (comme Google Classroom) : l'élève rejoint une matière avec un code, lit les cours, fait les devoirs avec des indices de l'IA et les rend.
 
 ## Fonctionnalités
 
@@ -30,8 +30,8 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 
 **Notifications**
 - Une cloche en haut de l'application montre les nouveautés des 14 derniers jours, avec un badge rouge pour les non lues :
-  - professeur : un élève a rejoint une matière ; un élève a rendu un devoir (il a fait tous les exercices), avec la date, le statut **À temps** ou **En retard** (par rapport à la date limite) et le nombre d'exercices réussis ;
-  - élève : nouveau cours, nouveau devoir, devoir qui se termine bientôt.
+  - professeur : un élève a rejoint une matière ; un élève a rendu un devoir (bouton « Rendre le devoir »), avec la date, le statut **À temps** ou **En retard** (par rapport à la date limite) et le nombre d'exercices réussis ;
+  - élève : nouveau cours, nouveau devoir, devoir pas encore rendu qui se termine bientôt. Un clic ouvre le cours ou le devoir.
 - Ouvrir la liste marque les notifications comme lues.
 
 **Espace professeur**
@@ -43,11 +43,12 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - **Cours** (dans un chapitre) : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
 - **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Règle fixe : l'IA ne donne jamais la réponse.
   - **Fichiers** : le professeur peut joindre le devoir complet (PDF ou photo), et une photo ou un PDF à chaque exercice. Un exercice peut avoir un énoncé écrit, un fichier, ou les deux. Formats : PDF, PNG, JPG, WEBP, GIF — 10 Mo max par fichier. Seuls le professeur et les élèves inscrits peuvent ouvrir ces fichiers.
+  - **Rendus** : sur chaque devoir, « Voir les rendus » montre chaque élève avec son statut (À faire, Manquant, Rendu, Rendu en retard), la date, le score et le fichier rendu.
 - **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
 - **Tableau de bord** :
   - graphique « Classes par niveau » et graphique « Matières par classe » ;
   - nombre de niveaux, de classes, de matières, d'élèves, de cours et de devoirs ;
-  - **devoirs rendus** (dont en retard) et **devoirs non rendus** (dont après la date limite), pour tous les élèves inscrits. Un devoir est « rendu » quand l'élève a fait tous ses exercices ;
+  - **devoirs rendus** (dont en retard) et **devoirs non rendus** (dont après la date limite), pour tous les élèves inscrits. Un devoir est « rendu » quand l'élève a cliqué sur « Rendre le devoir » ;
   - tableau « Vos matières » : les 10 plus récentes d'abord (avec la classe, le niveau, le code matière, le code d'invitation et la date de création) ; les flèches en haut et en bas affichent les 10 suivantes ou précédentes ;
   - graphique en anneau « Cours par chapitre » pour chaque matière ;
   - graphique par matière : l'axe affiche le code matière court (pas de texte qui se chevauche) ; le vrai nom s'affiche au survol ou au toucher ;
@@ -58,6 +59,14 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
   - **Publier en PDF** : une réponse de l'IA devient un cours PDF propre, rangé dans un chapitre (existant ou nouveau) de la matière choisie, et visible par les élèves.
   - **Créer un devoir** : l'IA récupère les exercices et les réponses de la réponse ; le formulaire de devoir s'ouvre déjà rempli, le professeur relit puis publie.
   - Cette partie a besoin de `ANTHROPIC_API_KEY`. Sans clé, la page explique comment l'activer.
+
+### Espace élève
+
+- **Mes matières** : les matières rejointes, en cartes (nom, classe · niveau, professeur, nombre de cours et de devoirs, devoirs à faire ou manquants). Le bouton **Rejoindre une matière** ouvre une fenêtre pour entrer le code d'invitation du professeur. En dessous : les **devoirs à rendre**, les plus urgents d'abord.
+- **Page d'une matière** : onglet **Cours** (les cours rangés par chapitre, à ouvrir) et onglet **Devoirs** (chaque devoir avec son statut).
+- **Statuts d'un devoir** : **À faire** (pas rendu, date limite pas passée), **Manquant** (pas rendu, date limite passée), **Rendu**, **Rendu en retard** (rendu après la date limite).
+- **Faire un devoir** : l'élève lit les consignes et les fichiers du professeur, écrit sa réponse à chaque exercice et peut **demander un indice** à l'IA (jamais la réponse), dans la limite fixée par le professeur. Il peut ajouter une photo ou un PDF de son travail sur papier (obligatoire si le devoir n'a pas d'exercice). Puis **Rendre le devoir** : un seul rendu, les réponses ne changent plus.
+- **Correction** : avec `ANTHROPIC_API_KEY`, l'IA corrige chaque réponse (même écrite autrement : `4`, `x = 4`…) et note l'erreur pour les statistiques du professeur. Sans clé, Pensa compare simplement avec la réponse attendue, et les indices sont des conseils simples (relire l'énoncé, chercher la première étape…). L'élève voit « Juste » ou « À revoir », jamais la réponse attendue.
 
 ## Technologies
 
@@ -230,7 +239,7 @@ src/
 │   ├── page.tsx                  → page d'accueil
 │   ├── (auth)/                   → connexion, inscription, mot de passe oublié, vérification du code, nouveau mot de passe
 │   ├── prof/                     → espace professeur (tableau de bord, niveaux et classes, matières, page d'une matière, assistant de cours)
-│   ├── eleve/                    → espace élève (rejoindre une matière)
+│   ├── eleve/                    → espace élève (mes matières, page d'une matière, faire et rendre un devoir)
 │   └── api/                      → dépôt et téléchargement de fichiers, chat de l'assistant, état du serveur
 ├── components/
 │   ├── ui/                       → composants shadcn/ui
@@ -244,6 +253,8 @@ src/
     ├── notifications.ts          → notifications de la cloche
     ├── stats.ts                  → calculs du tableau de bord
     ├── ai.ts                     → conseil de l'IA
+    ├── tutor.ts                  → indices et correction des devoirs (IA, ou sans IA)
+    ├── student.ts                → données de l'espace élève
     ├── assistant.ts              → assistant de cours (chat en direct, création de devoir)
     └── pdf.ts                    → création des cours PDF
 assets/fonts/                     → police DejaVu (accents et symboles de maths dans les PDF)
@@ -253,4 +264,4 @@ drizzle/                          → migrations SQL
 
 ## Prochaine étape
 
-L'espace élève complet : lire les cours, faire les devoirs avec le **tuteur à indices**, et voir ses progrès. Les résultats des élèves alimentent automatiquement le tableau de bord du professeur (table `attempts`).
+Une page « Mes progrès » pour l'élève (réussite par chapitre, erreurs fréquentes), et un commentaire du professeur sur chaque rendu.

@@ -168,6 +168,15 @@ await sql.begin(async (tx) => {
                 ${unitError ? (i === 1 ? "Confusion entre R = U/I et R = U×I" : "Oubli de convertir les unités (mA → A)") : null})`;
     }
   }
+
+  // Les élèves qui ont fait tous les exercices d'un devoir l'ont rendu
+  await tx`
+    insert into submissions (assignment_id, student_id, submitted_at)
+    select t.assignment_id, t.student_id, max(t.created_at)
+    from attempts t
+    group by t.assignment_id, t.student_id
+    having count(distinct t.exercise_id) >= (select count(*) from exercises x where x.assignment_id = t.assignment_id)
+    on conflict do nothing`;
 });
 
 console.log("✓ Données de démo créées");

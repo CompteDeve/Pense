@@ -111,9 +111,11 @@ export function NotificationBell({ items }: { items: AppNotification[] }) {
                             {n.late ? t("En retard") : t("À temps")}
                           </span>
                         )}
-                        <span className="text-muted-foreground">
-                          {t("{correct}/{total} exercices réussis", { correct: n.correct ?? 0, total: n.total ?? 0 })}
-                        </span>
+                        {n.total != null && (
+                          <span className="text-muted-foreground">
+                            {t("{correct}/{total} exercices réussis", { correct: n.correct ?? 0, total: n.total })}
+                          </span>
+                        )}
                       </span>
                     )}
                     <span className="mt-0.5 block text-xs text-muted-foreground">{ago(n.at, intl)}</span>
