@@ -10,6 +10,7 @@ import { getSubjectChapters } from "@/lib/chapters";
 import { getEnrolledSubject, getStudentAssignments } from "@/lib/student";
 import { assignmentStatus } from "@/lib/assignment-status";
 import { resourceLabel, resourceType } from "@/lib/resource-type";
+import { chapterHeading } from "@/lib/chapter-label";
 import { EmptyState } from "@/components/prof/page-parts";
 import { StatusBadge } from "@/components/status-badge";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
@@ -88,14 +89,16 @@ export default async function StudentSubjectPage({ params, searchParams }: Param
           <EmptyState title={t("Aucun cours pour l'instant")} text={t("Votre professeur n'a pas encore déposé de cours dans cette matière.")} />
         ) : (
           <div className="grid grid-cols-1 gap-4">
-            {chapters.map((c) => {
+            {chapters.map((c, index) => {
               const list = resources.filter((r) => r.chapterId === c.id);
               if (!list.length) return null;
+              const label = chapterHeading(index, c.title, t);
               return (
                 <section key={c.id} className="overflow-hidden rounded-xl border border-border bg-white" data-testid="chapter">
                   <div className="border-b border-border px-5 py-4">
-                    <h2 className="font-semibold text-navy">{c.title}</h2>
-                    {c.description && <p className="mt-0.5 text-sm text-muted-foreground">{c.description}</p>}
+                    <h2 className="text-base font-semibold text-navy" data-testid="chapter-heading">{label.heading}</h2>
+                    {label.name && <p className="mt-0.5 font-medium text-foreground/80">{label.name}</p>}
+                    {c.description && <p className="mt-1 text-sm text-muted-foreground">{c.description}</p>}
                   </div>
                   <ul className="divide-y divide-border">
                     {list.map((r) => {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { chapterHeading } from "@/lib/chapter-label";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
@@ -44,7 +45,7 @@ export default async function DraftPage({
   const subjects = subjectRows.map((s) => ({
     ...s,
     level: translateClassText(s.level, t),
-    chapters: chapterRows.filter((c) => c.subjectId === s.id).map(({ id, title }) => ({ id, title })),
+    chapters: chapterRows.filter((c) => c.subjectId === s.id).map(({ id, title }, i) => ({ id, title: chapterHeading(i, title, t).full })),
   }));
 
   return (

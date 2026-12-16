@@ -34,7 +34,7 @@ export type LevelInfo = {
 /** Niveaux du professeur (dans l'ordre Primaire → Universitaire), avec leurs classes et quelques chiffres. */
 export async function getTeacherLevels(teacherId: string): Promise<LevelInfo[]> {
   const t = await getT();
-  const [levelRows, classRows] = await Promise.all([
+  const [levelRows, classRows, levelStudentRows] = await Promise.all([
     db.select().from(schema.levels).where(eq(schema.levels.teacherId, teacherId)),
     db
       .select({
@@ -49,7 +49,19 @@ export async function getTeacherLevels(teacherId: string): Promise<LevelInfo[]> 
       .from(schema.classes)
       .where(eq(schema.classes.teacherId, teacherId))
       .orderBy(asc(schema.classes.name), asc(schema.classes.section)),
+    // Élèves différents par niveau (un élève compté une seule fois, même dans plusieurs classes du niveau)
+    db
+      .select({
+        levelId: schema.classes.levelId,
+        students: sql<number>`count(distinct ${schema.enrollments.studentId})`.mapWith(Number),
+      })
+      .from(schema.enrollments)
+      .innerJoin(schema.subjects, eq(schema.subjects.id, schema.enrollments.subjectId))
+      .innerJoin(schema.classes, eq(schema.classes.id, schema.subjects.classId))
+      .where(eq(schema.classes.teacherId, teacherId))
+      .groupBy(schema.classes.levelId),
   ]);
+  const levelStudents = new Map(levelStudentRows.map((r) => [r.levelId, r.students]));
 
   const kindOf = new Map(levelRows.map((l) => [l.id, l.kind]));
   return levelRows
@@ -73,7 +85,7 @@ export async function getTeacherLevels(teacherId: string): Promise<LevelInfo[]> 
         createdAt: l.createdAt,
         classes,
         subjects: classes.reduce((n, c) => n + c.subjects, 0),
-        students: classes.reduce((n, c) => n + c.students, 0),
+        students: levelStudents.get(l.id) ?? 0,
       };
     });
 }

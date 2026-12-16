@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/validation";
 import { useT } from "@/lib/i18n/client";
+import { chapterName } from "@/lib/chapter-label";
 
 type ChapterValues = { id: string; title: string; description: string | null };
 
@@ -19,11 +20,14 @@ export function ChapterDialog({
   chapter,
   trigger,
   nextNumber,
+  number,
 }: {
   subjectId: string;
   chapter?: ChapterValues;
   trigger?: React.ReactNode;
   nextNumber?: number;
+  /** Numéro du chapitre modifié (Chapitre 1, 2…). */
+  number?: number;
 }) {
   const editing = !!chapter;
   const t = useT();
@@ -54,12 +58,18 @@ export function ChapterDialog({
           {state.error && <FormAlert>{state.error}</FormAlert>}
           <input type="hidden" name="subjectId" value={subjectId} />
           {editing && <input type="hidden" name="chapterId" value={chapter.id} />}
-          <FormField label={t("Titre du chapitre")} htmlFor="ch-title" required error={fe.title}>
+          <FormField
+            label={t("Nom du chapitre")}
+            htmlFor="ch-title"
+            required
+            error={fe.title}
+            hint={(editing ? number : nextNumber) ? t("Pensa numérote les chapitres tout seul : ce sera le Chapitre {n}.", { n: (editing ? number : nextNumber)! }) : undefined}
+          >
             <Input
               id="ch-title"
               name="title"
-              placeholder={nextNumber ? t("Chapitre {n} — Les équations", { n: nextNumber }) : t("Les équations")}
-              defaultValue={v.title ?? chapter?.title}
+              placeholder={t("Les équations")}
+              defaultValue={v.title ?? (chapter ? (chapterName(chapter.title) ?? chapter.title) : undefined)}
               maxLength={120}
               aria-invalid={!!fe.title}
               autoFocus

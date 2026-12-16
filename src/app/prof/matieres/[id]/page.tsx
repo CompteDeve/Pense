@@ -20,6 +20,7 @@ import { ClassInsights } from "@/components/prof/class-insights";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectTabs } from "@/components/prof/subject-tabs";
 import { resourceLabel, resourceType } from "@/lib/resource-type";
+import { chapterHeading } from "@/lib/chapter-label";
 import { assignmentStatus } from "@/lib/assignment-status";
 import { StatusBadge } from "@/components/status-badge";
 import { ResourceDialog } from "@/components/prof/resource-dialog";
@@ -27,6 +28,7 @@ import { ChapterDialog } from "@/components/prof/chapter-dialog";
 import { AssignmentDialog } from "@/components/prof/assignment-dialog";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { CopyButton } from "@/components/copy-button";
+import { ShareButton } from "@/components/share-button";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -131,6 +133,8 @@ export default async function SubjectPage({ params }: Params) {
     exercisesByAssignment.set(exercise.assignmentId, list);
   }
 
+  // Lien vers l'inscription élève (le code est dans le texte de l'invitation)
+  const joinUrl = process.env.APP_URL ? `${process.env.APP_URL.replace(/\/$/, "")}/inscription?role=student` : undefined;
   const invite = t("Rejoins ma matière « {name} » ({level}) sur Pensa avec le code : {code}", { name: subject.name, level: subject.level, code: subject.code });
 
   /* ---------------------------- Onglet Chapitres ---------------------------- */
@@ -157,18 +161,21 @@ export default async function SubjectPage({ params }: Params) {
           <div className="grid grid-cols-1 gap-4">
             {chapters.map((c, index) => {
               const list = resourcesByChapter.get(c.id) ?? [];
+              const label = chapterHeading(index, c.title, t);
               return (
-                <section key={c.id} className="rounded-xl border border-border bg-white" aria-labelledby={`ch-${c.id}`}>
+                <section key={c.id} className="rounded-xl border border-border bg-white" aria-labelledby={`ch-${c.id}`} data-testid="chapter">
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
                     <div className="flex min-w-0 items-start gap-3">
-                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold text-navy tabular-nums">
-                        {index + 1}
-                      </span>
                       <div className="min-w-0">
-                        <h3 id={`ch-${c.id}`} className="font-semibold text-navy">
-                          {c.title}
+                        <h3 id={`ch-${c.id}`} className="text-base font-semibold text-navy" data-testid="chapter-heading">
+                          {label.heading}
                         </h3>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+                        {label.name && (
+                          <p className="mt-0.5 font-medium text-foreground/80" data-testid="chapter-name">
+                            {label.name}
+                          </p>
+                        )}
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {t("{n} cours", { n: list.length })}{c.description ? ` · ${c.description}` : ""}
                         </p>
                       </div>
@@ -177,7 +184,7 @@ export default async function SubjectPage({ params }: Params) {
                       <ResourceDialog
                         subjectId={subject.id}
                         chapterId={c.id}
-                        chapterTitle={c.title}
+                        chapterTitle={label.full}
                         maxMb={MAX_UPLOAD_MB}
                         trigger={
                           <Button size="sm" variant="outline">
@@ -188,6 +195,7 @@ export default async function SubjectPage({ params }: Params) {
                       <ChapterDialog
                         subjectId={subject.id}
                         chapter={c}
+                        number={index + 1}
                         trigger={
                           <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={t("Modifier le chapitre")}>
                             <PencilIcon />
@@ -198,7 +206,7 @@ export default async function SubjectPage({ params }: Params) {
                         action={deleteChapterAction}
                         fields={{ chapterId: c.id }}
                         title={t("Supprimer ce chapitre ?")}
-                        description={t("« {title} » et ses {n} cours seront supprimés pour tous les élèves.", { title: c.title, n: list.length })}
+                        description={t("« {title} » et ses {n} cours seront supprimés pour tous les élèves.", { title: label.full, n: list.length })}
                       />
                     </div>
                   </div>
@@ -425,7 +433,12 @@ export default async function SubjectPage({ params }: Params) {
         <EmptyState
           title={t("Aucun élève inscrit")}
           text={t("Partagez le code {code} avec vos élèves : ils l'entrent dans leur espace pour rejoindre la matière.", { code: subject.code })}
-          action={<CopyButton value={invite} label={t("Copier l'invitation")} toastText={t("Invitation copiée")} variant="default" size="default" />}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <CopyButton value={invite} label={t("Copier l'invitation")} toastText={t("Invitation copiée")} variant="default" size="default" />
+              <ShareButton text={invite} url={joinUrl} />
+            </div>
+          }
         />
       ) : (
         <Card className="py-2">
@@ -545,6 +558,7 @@ export default async function SubjectPage({ params }: Params) {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{t("Ce code ne change jamais.")}</p>
           <CopyButton value={invite} label={t("Inviter")} toastText={t("Invitation copiée")} variant="default" size="default" className="mt-4 w-full" />
+          <ShareButton text={invite} url={joinUrl} className="mt-2 w-full" />
         </div>
       </div>
 

@@ -37,9 +37,9 @@ Cette version contient **l'espace professeur** et **l'espace élève** (comme Go
 **Espace professeur**
 - **Niveaux et classes** (avant les matières) : le professeur crée ses niveaux depuis une liste — Primaire, Collège, Lycée, Universitaire (le nom s'affiche dans la langue choisie). Dans chaque niveau, il crée des classes choisies dans la liste des classes de ce niveau (ex. « 3ème année collège »), avec un groupe facultatif (ex. « B ») ou un nom libre (« Autre »). Ordre : **Niveau → Classe → Matière**.
 - **Matières** : nom*, classe* (choisie parmi les classes créées), description, couleur. Chaque matière reçoit **deux codes uniques** qui ne changent jamais :
-  - le **code d'invitation** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom) ;
+  - le **code d'invitation** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom) : bouton « Copier l'invitation », et sur téléphone un bouton « Partager » (WhatsApp, SMS, e-mail…) ;
   - le **code matière** court (ex. `MAT482`), qui identifie la matière dans les tableaux et les graphiques.
-- **Chapitres** : chaque matière est organisée en chapitres (titre, description). On crée un chapitre, puis on ajoute les cours dedans. Le graphique en anneau « Cours par chapitre » est dans le tableau de bord.
+- **Chapitres** : chaque matière est organisée en chapitres (nom, description). Pensa les numérote tout seul : « Chapitre 1 », « Chapitre 2 »… en titre, le nom donné par le professeur en sous-titre, puis les cours du chapitre. On crée un chapitre, puis on ajoute les cours dedans. Le graphique en anneau « Cours par chapitre » est dans le tableau de bord.
 - **Cours** (dans un chapitre) : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
 - **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Règle fixe : l'IA ne donne jamais la réponse.
   - **Fichiers** : le professeur peut joindre le devoir complet (PDF ou photo), et une photo ou un PDF à chaque exercice. Un exercice peut avoir un énoncé écrit, un fichier, ou les deux. Formats : PDF, PNG, JPG, WEBP, GIF — 10 Mo max par fichier. Seuls le professeur et les élèves inscrits peuvent ouvrir ces fichiers.
@@ -47,6 +47,7 @@ Cette version contient **l'espace professeur** et **l'espace élève** (comme Go
 - **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
 - **Tableau de bord** :
   - graphique « Classes par niveau » et graphique « Matières par classe » ;
+  - **Vos élèves** : élèves par niveau (anneau), élèves par classe (barres) et élèves par matière (classement) ;
   - nombre de niveaux, de classes, de matières, d'élèves, de cours et de devoirs ;
   - **devoirs rendus** (dont en retard) et **devoirs non rendus** (dont après la date limite), pour tous les élèves inscrits. Un devoir est « rendu » quand l'élève a cliqué sur « Rendre le devoir » ;
   - tableau « Vos matières » : les 10 plus récentes d'abord (avec la classe, le niveau, le code matière, le code d'invitation et la date de création) ; les flèches en haut et en bas affichent les 10 suivantes ou précédentes ;

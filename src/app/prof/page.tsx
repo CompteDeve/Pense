@@ -4,6 +4,7 @@ import { requireTeacher } from "@/lib/auth/session";
 import { countDistinctStudents, getChapterBreakdown, getHandInCounts, getSubjectSummaries } from "@/lib/stats";
 import { getClassOptions, getTeacherLevels } from "@/lib/school";
 import { ClassesPerLevelChart, SubjectsPerClassChart } from "@/components/prof/school-charts";
+import { StudentsPerClassChart, StudentsPerLevelChart, StudentsPerSubjectList } from "@/components/prof/students-charts";
 import { buildInsightSubjects } from "@/lib/teacher-data";
 import { ClassInsights } from "@/components/prof/class-insights";
 import { ChartLegend, SubjectsChart } from "@/components/prof/subjects-chart";
@@ -136,6 +137,48 @@ export default async function DashboardPage() {
           />
 
           {schoolSection}
+
+          <section className="grid grid-cols-1 gap-4" data-testid="students-section">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight text-navy">{t("Vos élèves")}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t("Combien d'élèves dans chaque niveau, chaque classe et chaque matière.")}</p>
+            </div>
+            {levels.length > 0 && (
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <Card className="min-w-0">
+                  <CardHeader>
+                    <CardTitle>{t("Élèves par niveau")}</CardTitle>
+                    <CardDescription>{t("Un élève inscrit dans plusieurs matières d'un niveau compte une seule fois.")}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <StudentsPerLevelChart total={studentCount} data={levels.map((l) => ({ label: l.label, color: l.color, students: l.students }))} />
+                  </CardContent>
+                </Card>
+                <Card className="min-w-0">
+                  <CardHeader>
+                    <CardTitle>{t("Élèves par classe")}</CardTitle>
+                    <CardDescription>{t("Le nombre d'élèves inscrits dans les matières de chaque classe.")}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {allClasses.length === 0 ? (
+                      <p className="py-10 text-center text-sm text-muted-foreground">{t("Aucune classe pour le moment.")}</p>
+                    ) : (
+                      <StudentsPerClassChart data={allClasses.map((c) => ({ label: c.label, level: c.levelLabel, color: c.color, students: c.students }))} />
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+            <Card className="min-w-0">
+              <CardHeader>
+                <CardTitle>{t("Élèves par matière")}</CardTitle>
+                <CardDescription>{t("Les matières avec le plus d'élèves en premier.")}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <StudentsPerSubjectList data={tableRows.map((s) => ({ id: s.id, name: s.name, className: s.className, color: s.color, students: s.students }))} />
+              </CardContent>
+            </Card>
+          </section>
 
           <Card>
             <CardHeader className="flex-row items-start justify-between gap-4">

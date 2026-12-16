@@ -5,6 +5,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { NativeSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/client";
+import { chapterHeading } from "@/lib/chapter-label";
 
 export type DonutSlice = { id: string; title: string; resources: number };
 type SubjectOption = { id: string; name: string; level: string; shortCode?: string };
@@ -101,7 +102,7 @@ export function ChaptersDonutPicker({
         </NativeSelect>
       )}
       <ChaptersDonut
-        slices={slices.filter((s) => s.subjectId === subjectId)}
+        slices={slices.filter((s) => s.subjectId === subjectId).map((s, i) => ({ ...s, title: chapterHeading(i, s.title, t).full }))}
         emptyText={t("Aucun chapitre dans cette matière. Ouvrez la matière pour créer un chapitre.")}
       />
     </div>
