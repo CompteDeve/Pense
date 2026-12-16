@@ -30,7 +30,7 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 
 **Notifications**
 - Une cloche en haut de l'application montre les nouveautés des 14 derniers jours, avec un badge rouge pour les non lues :
-  - professeur : un élève a rejoint une matière, un élève a travaillé sur un devoir, un devoir se termine bientôt ;
+  - professeur : un élève a rejoint une matière ; un élève a rendu un devoir (il a fait tous les exercices), avec la date, le statut **À temps** ou **En retard** (par rapport à la date limite) et le nombre d'exercices réussis ;
   - élève : nouveau cours, nouveau devoir, devoir qui se termine bientôt.
 - Ouvrir la liste marque les notifications comme lues.
 

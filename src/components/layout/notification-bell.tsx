@@ -16,8 +16,10 @@ function message(n: AppNotification, t: TFunction, intl: string) {
   switch (n.kind) {
     case "join":
       return t("{student} a rejoint {subject}", v);
-    case "work":
-      return t("{student} a travaillé sur « {title} » ({subject})", v);
+    case "submitted": {
+      const date = new Intl.DateTimeFormat(intl, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(n.at));
+      return t("{student} a rendu son devoir « {title} » ({subject}) le {date}", { ...v, date });
+    }
     case "resource":
       return t("Nouveau cours « {title} » dans {subject}", v);
     case "assignment":
@@ -96,6 +98,24 @@ export function NotificationBell({ items }: { items: AppNotification[] }) {
                     <span className={cn("block text-sm leading-snug", n.unread ? "font-medium text-navy" : "text-foreground/80")}>
                       {message(n, t, intl)}
                     </span>
+                    {n.kind === "submitted" && (
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                        {n.late !== undefined && (
+                          <span
+                            data-testid="notif-status"
+                            className={cn(
+                              "rounded-full px-2 py-0.5 font-medium",
+                              n.late ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700",
+                            )}
+                          >
+                            {n.late ? t("En retard") : t("À temps")}
+                          </span>
+                        )}
+                        <span className="text-muted-foreground">
+                          {t("{correct}/{total} exercices réussis", { correct: n.correct ?? 0, total: n.total ?? 0 })}
+                        </span>
+                      </span>
+                    )}
                     <span className="mt-0.5 block text-xs text-muted-foreground">{ago(n.at, intl)}</span>
                   </span>
                 </Link>

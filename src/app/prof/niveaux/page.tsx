@@ -32,7 +32,6 @@ export default async function LevelsPage() {
         <EmptyState
           title={t("Aucun niveau pour l'instant")}
           text={t("Commencez par créer le niveau où vous enseignez (Primaire, Collège, Lycée ou Universitaire), puis ajoutez ses classes.")}
-          action={<LevelDialog existing={[]} trigger={<Button>{t("Créer un niveau")}</Button>} />}
         />
       ) : (
         <>

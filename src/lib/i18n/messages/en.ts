@@ -206,7 +206,6 @@ const en: Record<string, string> = {
   "Préparez un cours avec l'IA, de A à Z. Publiez ensuite le résultat sur Pensa en PDF ou en devoir.": "Prepare a course with AI, from A to Z. Then publish the result on Pensa as a PDF or an assignment.",
   "Langue": "Language",
   "{student} a rejoint {subject}": "{student} joined {subject}",
-  "{student} a travaillé sur « {title} » ({subject})": "{student} worked on “{title}” ({subject})",
   "Nouveau cours « {title} » dans {subject}": "New course “{title}” in {subject}",
   "Nouveau devoir « {title} » dans {subject}": "New assignment “{title}” in {subject}",
   "Le devoir « {title} » ({subject}) se termine le {date}": "The assignment “{title}” ({subject}) ends on {date}",
@@ -331,7 +330,6 @@ const en: Record<string, string> = {
   "Organisez votre enseignement : un niveau contient des classes, et chaque classe contient des matières.": "Organize your teaching: a level contains classes, and each class contains subjects.",
   "Aucun niveau pour l'instant": "No levels yet",
   "Commencez par créer le niveau où vous enseignez (Primaire, Collège, Lycée ou Universitaire), puis ajoutez ses classes.": "Start by creating the level you teach (Primary, Middle school, High school or University), then add its classes.",
-  "Créer un niveau": "Create a level",
   "Niveaux": "Levels",
   "Sur 4 possibles": "Out of 4 possible",
   "Classes": "Classes",
@@ -526,6 +524,10 @@ const en: Record<string, string> = {
   "Bonjour": "Hello",
   "Bonsoir": "Good evening",
   "Nouvelle conversation": "New conversation",
+  "{student} a rendu son devoir « {title} » ({subject}) le {date}": "{student} handed in the assignment “{title}” ({subject}) on {date}",
+  "En retard": "Late",
+  "À temps": "On time",
+  "{correct}/{total} exercices réussis": "{correct}/{total} exercises correct",
   "{hello}, {name}": "{hello}, {name}",
 };
 

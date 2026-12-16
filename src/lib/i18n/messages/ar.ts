@@ -206,7 +206,6 @@ const ar: Record<string, string> = {
   "Préparez un cours avec l'IA, de A à Z. Publiez ensuite le résultat sur Pensa en PDF ou en devoir.": "حضّر درساً بالذكاء الاصطناعي من الألف إلى الياء. ثم انشر النتيجة على Pensa بصيغة PDF أو كواجب.",
   "Langue": "اللغة",
   "{student} a rejoint {subject}": "انضم {student} إلى {subject}",
-  "{student} a travaillé sur « {title} » ({subject})": "اشتغل {student} على «{title}» ({subject})",
   "Nouveau cours « {title} » dans {subject}": "درس جديد «{title}» في {subject}",
   "Nouveau devoir « {title} » dans {subject}": "واجب جديد «{title}» في {subject}",
   "Le devoir « {title} » ({subject}) se termine le {date}": "ينتهي الواجب «{title}» ({subject}) في {date}",
@@ -331,7 +330,6 @@ const ar: Record<string, string> = {
   "Organisez votre enseignement : un niveau contient des classes, et chaque classe contient des matières.": "نظّم تدريسك: يحتوي المستوى على أقسام، ويحتوي كل قسم على مواد.",
   "Aucun niveau pour l'instant": "لا توجد مستويات بعد",
   "Commencez par créer le niveau où vous enseignez (Primaire, Collège, Lycée ou Universitaire), puis ajoutez ses classes.": "ابدأ بإنشاء المستوى الذي تدرّس فيه (ابتدائي، إعدادي، ثانوي أو جامعي)، ثم أضف أقسامه.",
-  "Créer un niveau": "إنشاء مستوى",
   "Niveaux": "المستويات",
   "Sur 4 possibles": "من أصل 4 ممكنة",
   "Classes": "الأقسام",
@@ -526,6 +524,10 @@ const ar: Record<string, string> = {
   "Bonjour": "مرحباً",
   "Bonsoir": "مساء الخير",
   "Nouvelle conversation": "محادثة جديدة",
+  "{student} a rendu son devoir « {title} » ({subject}) le {date}": "سلّم {student} واجبه «{title}» ({subject}) في {date}",
+  "En retard": "متأخر",
+  "À temps": "في الوقت",
+  "{correct}/{total} exercices réussis": "{correct}/{total} تمارين صحيحة",
   "{hello}, {name}": "{hello}، {name}",
 };
 
