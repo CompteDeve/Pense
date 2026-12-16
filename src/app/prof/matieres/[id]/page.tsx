@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { asc, desc, eq, sql } from "drizzle-orm";
-import { ArrowLeftIcon, ExternalLinkIcon, PencilIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon, FileTextIcon, PaperclipIcon, PencilIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { deleteSubjectAction, getOwnedSubject, removeStudentAction } from "@/lib/actions/subjects";
@@ -14,6 +14,7 @@ import { getSubjectSummaries } from "@/lib/stats";
 import { buildInsightSubjects } from "@/lib/teacher-data";
 import { MAX_UPLOAD_MB } from "@/lib/storage";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
+import { isImageFile } from "@/lib/assignment-files";
 import { EmptyState, KpiStrip } from "@/components/prof/page-parts";
 import { ClassInsights } from "@/components/prof/class-insights";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
@@ -78,7 +79,7 @@ export default async function SubjectPage({ params }: Params) {
 
   const [summary] = (await getSubjectSummaries(teacher.id)).filter((s) => s.id === subject.id);
 
-  const [classOptions, chapters, resources, assignmentRows, exerciseRows, students, [insightSubject]] = await Promise.all([
+  const [classOptions, chapters, resources, assignmentRows, exerciseRows, students, [insightSubject], fileRows] = await Promise.all([
     getClassOptions(teacher.id),
     getSubjectChapters(subject.id),
     db.select().from(schema.resources).where(eq(schema.resources.subjectId, subject.id)).orderBy(desc(schema.resources.createdAt)),
@@ -113,7 +114,22 @@ export default async function SubjectPage({ params }: Params) {
       .where(eq(schema.enrollments.subjectId, subject.id))
       .orderBy(asc(schema.users.username)),
     buildInsightSubjects([subject]),
+    db
+      .select({ file: schema.assignmentFiles })
+      .from(schema.assignmentFiles)
+      .innerJoin(schema.assignments, eq(schema.assignments.id, schema.assignmentFiles.assignmentId))
+      .where(eq(schema.assignments.subjectId, subject.id))
+      .orderBy(asc(schema.assignmentFiles.createdAt)),
   ]);
+
+  // Fichiers des devoirs : par devoir (fichier du devoir) et par exercice
+  const assignmentFileOf = new Map<string, (typeof fileRows)[number]["file"]>();
+  const exerciseFileOf = new Map<string, (typeof fileRows)[number]["file"]>();
+  for (const { file } of fileRows) {
+    if (file.exerciseId) exerciseFileOf.set(file.exerciseId, file);
+    else assignmentFileOf.set(file.assignmentId, file);
+  }
+  const fileHref = (id: string) => `/api/devoirs/fichiers/${id}`;
 
   const exercisesByAssignment = new Map<string, (typeof exerciseRows)[number]["exercise"][]>();
   for (const { exercise } of exerciseRows) {
@@ -299,6 +315,30 @@ export default async function SubjectPage({ params }: Params) {
                   </div>
                 </div>
                 {a.instructions && <p className="rounded-lg bg-muted px-4 py-3 text-sm text-foreground/80">{a.instructions}</p>}
+                {assignmentFileOf.has(a.id) &&
+                  (() => {
+                    const f = assignmentFileOf.get(a.id)!;
+                    return (
+                      <a
+                        href={fileHref(f.id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition hover:border-primary/40 hover:bg-secondary/40"
+                        data-testid="assignment-file"
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-primary">
+                          <PaperclipIcon className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs text-muted-foreground">{t("Fichier du devoir")}</span>
+                          <span className="block truncate text-sm font-medium text-navy">{f.fileName}</span>
+                        </span>
+                        <span className="text-xs text-muted-foreground">{formatBytes(f.fileSize, t)}</span>
+                        <ExternalLinkIcon className="size-4 text-muted-foreground" />
+                      </a>
+                    );
+                  })()}
+                {list.length > 0 && (
                 <details className="group rounded-lg border border-border">
                   <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy">
                     {t("Voir les exercices")}
@@ -309,14 +349,36 @@ export default async function SubjectPage({ params }: Params) {
                     {list.map((e) => (
                       <li key={e.id} className="flex gap-3 text-sm">
                         <span className="w-5 shrink-0 pt-px font-mono text-xs text-muted-foreground tabular-nums">{e.position}.</span>
-                        <div>
-                          <p className="whitespace-pre-line text-foreground">{e.statement}</p>
+                        <div className="min-w-0">
+                          {e.statement && <p className="whitespace-pre-line text-foreground">{e.statement}</p>}
+                          {exerciseFileOf.has(e.id) &&
+                            (() => {
+                              const f = exerciseFileOf.get(e.id)!;
+                              return isImageFile(f.mimeType) ? (
+                                <a href={fileHref(f.id)} target="_blank" rel="noreferrer" className="mt-1.5 block w-fit" data-testid="exercise-file">
+                                  {/* eslint-disable-next-line @next/next/no-img-element -- fichier privé servi par l'API */}
+                                  <img src={fileHref(f.id)} alt={f.fileName} className="max-h-48 max-w-full rounded-md border border-border object-contain" />
+                                </a>
+                              ) : (
+                                <a
+                                  href={fileHref(f.id)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="mt-1.5 inline-flex max-w-full items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-navy hover:border-primary/40"
+                                  data-testid="exercise-file"
+                                >
+                                  <FileTextIcon className="size-4 shrink-0 text-red-600" />
+                                  <span className="truncate">{f.fileName}</span>
+                                </a>
+                              );
+                            })()}
                           {e.expectedAnswer && <p className="mt-0.5 text-xs text-muted-foreground">{t("Réponse attendue :")} {e.expectedAnswer}</p>}
                         </div>
                       </li>
                     ))}
                   </ol>
                 </details>
+                )}
               </CardContent>
             </Card>
           );

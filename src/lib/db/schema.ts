@@ -192,6 +192,24 @@ export const exercises = pgTable(
   (t) => [index("exercises_assignment_idx").on(t.assignmentId)],
 );
 
+/** Fichiers d'un devoir (PDF ou image) : pour tout le devoir (exerciseId vide) ou pour un exercice. */
+export const assignmentFiles = pgTable(
+  "assignment_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id").references(() => exercises.id, { onDelete: "cascade" }),
+    storagePath: text("storage_path").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    fileSize: integer("file_size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("assignment_files_assignment_idx").on(t.assignmentId)],
+);
+
 /** Une tentative d'élève sur un exercice (remplie par l'espace élève). */
 export const attempts = pgTable(
   "attempts",

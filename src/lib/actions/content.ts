@@ -1,12 +1,16 @@
 "use server";
 
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { getOwnedChapter, insertChapter } from "@/lib/chapters";
-import { removeStored } from "@/lib/storage";
+import { UPLOAD_DIR, ensureDir, removeStored, safeFileName } from "@/lib/storage";
+import { MAX_ASSIGNMENT_FILE_MB, assignmentFileExtension, isAcceptedAssignmentFile } from "@/lib/assignment-files";
 import { fieldErrorsFrom, type FormState } from "@/lib/validation";
 import { getOwnedSubject } from "./subjects";
 import { msg } from "@/lib/i18n/translate-core";
@@ -128,13 +132,52 @@ const assignmentSchema = z.object({
   exercises: z
     .array(
       z.object({
-        statement: z.string().trim().min(1, msg("Chaque exercice doit avoir un énoncé.")).max(2000),
+        statement: z.string().trim().max(2000),
         expectedAnswer: z.string().trim().max(500).optional(),
+        hasFile: z.boolean(),
       }),
     )
-    .min(1, msg("Ajoutez au moins un exercice."))
-    .max(30, msg("30 exercices maximum.")),
+    .max(30, msg("30 exercices maximum."))
+    .refine((list) => list.every((e) => e.statement || e.hasFile), msg("Chaque exercice doit avoir un énoncé ou un fichier.")),
+  hasAssignmentFile: z.boolean(),
+}).refine((d) => d.exercises.length > 0 || d.hasAssignmentFile, {
+  path: ["exercises"],
+  message: msg("Ajoutez au moins un exercice, ou le fichier du devoir."),
 });
+
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+/** Un fichier envoyé par le formulaire (les champs fichier vides arrivent comme un fichier de 0 octet). */
+function realFile(v: FormDataEntryValue | null | undefined): File | null {
+  return v instanceof File && v.size > 0 ? v : null;
+}
+
+function checkAssignmentFile(file: File): string | null {
+  if (!isAcceptedAssignmentFile(file.name)) return msg("Seuls les PDF et les images (PNG, JPG, WEBP, GIF) sont acceptés.");
+  if (file.size > MAX_ASSIGNMENT_FILE_MB * 1024 * 1024) return msg("Fichier trop lourd : 10 Mo maximum par fichier.");
+  return null;
+}
+
+/** Enregistre le fichier dans le dossier de la matière et renvoie ses informations. */
+async function storeAssignmentFile(subjectId: string, file: File) {
+  const storedName = `${randomUUID()}-${safeFileName(file.name)}`;
+  const storagePath = path.posix.join(subjectId, "devoirs", storedName);
+  await ensureDir(path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, subjectId, "devoirs"));
+  await writeFile(path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, storagePath), Buffer.from(await file.arrayBuffer()));
+  return {
+    storagePath,
+    fileName: file.name.slice(0, 200),
+    mimeType: MIME_BY_EXT[assignmentFileExtension(file.name)] ?? "application/octet-stream",
+    fileSize: file.size,
+  };
+}
 
 export async function createAssignmentAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const teacher = await requireTeacher();
@@ -143,45 +186,82 @@ export async function createAssignmentAction(_prev: FormState, formData: FormDat
 
   const statements = formData.getAll("statement").map(String);
   const answers = formData.getAll("expectedAnswer").map(String);
+  const exerciseFiles = formData.getAll("exerciseFile").map(realFile);
+  const assignmentFile = realFile(formData.get("assignmentFile"));
+  const values = { title: String(formData.get("title") ?? ""), instructions: String(formData.get("instructions") ?? "") };
+
+  // Vérifier les fichiers avant tout
+  for (const f of [assignmentFile, ...exerciseFiles]) {
+    const problem = f && checkAssignmentFile(f);
+    if (problem) return { fieldErrors: { files: problem }, values };
+  }
+
   const exercises = statements
-    .map((statement, i) => ({ statement, expectedAnswer: answers[i] ?? "" }))
-    .filter((e) => e.statement.trim() || e.expectedAnswer.trim());
+    .map((statement, i) => ({ statement, expectedAnswer: answers[i] ?? "", file: exerciseFiles[i] ?? null }))
+    .filter((e) => e.statement.trim() || e.expectedAnswer.trim() || e.file)
+    .map((e) => ({ ...e, hasFile: !!e.file }));
 
   const parsed = assignmentSchema.safeParse({
     title: formData.get("title"),
     instructions: formData.get("instructions") ?? undefined,
     dueAt: formData.get("dueAt") || undefined,
     maxHints: formData.get("maxHints") ?? 3,
-    exercises,
+    exercises: exercises.map(({ statement, expectedAnswer, hasFile }) => ({ statement, expectedAnswer, hasFile })),
+    hasAssignmentFile: !!assignmentFile,
   });
-  if (!parsed.success) {
-    return {
-      fieldErrors: fieldErrorsFrom(parsed.error),
-      values: { title: String(formData.get("title") ?? ""), instructions: String(formData.get("instructions") ?? "") },
-    };
-  }
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values };
 
-  await db.transaction(async (tx) => {
-    const [assignment] = await tx
-      .insert(schema.assignments)
-      .values({
-        subjectId: subject.id,
-        title: parsed.data.title,
-        instructions: parsed.data.instructions || null,
-        dueAt: parsed.data.dueAt,
-        maxHints: parsed.data.maxHints,
-        neverGiveAnswer: true,
-      })
-      .returning({ id: schema.assignments.id });
-    await tx.insert(schema.exercises).values(
-      parsed.data.exercises.map((e, i) => ({
-        assignmentId: assignment.id,
-        position: i + 1,
-        statement: e.statement,
-        expectedAnswer: e.expectedAnswer || null,
-      })),
-    );
-  });
+  const data = parsed.data;
+
+  // Enregistrer les fichiers, puis le devoir ; en cas d'erreur, on efface les fichiers déjà écrits
+  const stored: { exerciseIndex: number | null; info: Awaited<ReturnType<typeof storeAssignmentFile>> }[] = [];
+  try {
+    if (assignmentFile) stored.push({ exerciseIndex: null, info: await storeAssignmentFile(subject.id, assignmentFile) });
+    for (const [i, e] of exercises.entries()) {
+      if (e.file) stored.push({ exerciseIndex: i, info: await storeAssignmentFile(subject.id, e.file) });
+    }
+
+    await db.transaction(async (tx) => {
+      const [assignment] = await tx
+        .insert(schema.assignments)
+        .values({
+          subjectId: subject.id,
+          title: data.title,
+          instructions: data.instructions || null,
+          dueAt: data.dueAt,
+          maxHints: data.maxHints,
+          neverGiveAnswer: true,
+        })
+        .returning({ id: schema.assignments.id });
+      const exerciseIds = data.exercises.length
+        ? await tx
+            .insert(schema.exercises)
+            .values(
+              data.exercises.map((e, i) => ({
+                assignmentId: assignment.id,
+                position: i + 1,
+                statement: e.statement,
+                expectedAnswer: e.expectedAnswer || null,
+              })),
+            )
+            .returning({ id: schema.exercises.id, position: schema.exercises.position })
+        : [];
+      const idAt = new Map(exerciseIds.map((x) => [x.position - 1, x.id]));
+      if (stored.length) {
+        await tx.insert(schema.assignmentFiles).values(
+          stored.map((f) => ({
+            assignmentId: assignment.id,
+            exerciseId: f.exerciseIndex === null ? null : (idAt.get(f.exerciseIndex) ?? null),
+            ...f.info,
+          })),
+        );
+      }
+    });
+  } catch (err) {
+    await Promise.all(stored.map((f) => removeStored(f.info.storagePath)));
+    console.error(err);
+    return { error: msg("Impossible d'enregistrer le devoir. Réessayez."), values };
+  }
 
   revalidatePath(`/prof/matieres/${subject.id}`);
   revalidatePath("/prof");
@@ -201,7 +281,12 @@ export async function deleteAssignmentAction(formData: FormData) {
     .limit(1);
   if (!row) return;
 
+  const files = await db
+    .select({ storagePath: schema.assignmentFiles.storagePath })
+    .from(schema.assignmentFiles)
+    .where(eq(schema.assignmentFiles.assignmentId, assignmentId));
   await db.delete(schema.assignments).where(eq(schema.assignments.id, assignmentId));
+  await Promise.all(files.map((f) => removeStored(f.storagePath)));
   revalidatePath(`/prof/matieres/${row.subjectId}`);
   revalidatePath("/prof");
 }

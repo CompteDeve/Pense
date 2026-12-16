@@ -42,6 +42,7 @@ Cette version contient **l'espace professeur complet**. L'espace élève permet 
 - **Chapitres** : chaque matière est organisée en chapitres (titre, description). On crée un chapitre, puis on ajoute les cours dedans. Le graphique en anneau « Cours par chapitre » est dans le tableau de bord.
 - **Cours** (dans un chapitre) : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
 - **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Règle fixe : l'IA ne donne jamais la réponse.
+  - **Fichiers** : le professeur peut joindre le devoir complet (PDF ou photo), et une photo ou un PDF à chaque exercice. Un exercice peut avoir un énoncé écrit, un fichier, ou les deux. Formats : PDF, PNG, JPG, WEBP, GIF — 10 Mo max par fichier. Seuls le professeur et les élèves inscrits peuvent ouvrir ces fichiers.
 - **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
 - **Tableau de bord** :
   - graphique « Classes par niveau » et graphique « Matières par classe » ;

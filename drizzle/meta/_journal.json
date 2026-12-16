@@ -43,6 +43,13 @@
       "when": 1797344170767,
       "tag": "0005_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797434781603,
+      "tag": "0006_devoir_fichiers",
+      "breakpoints": true
     }
   ]
 }
