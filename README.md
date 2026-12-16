@@ -63,6 +63,8 @@ Cette version contient **l'espace professeur** et **l'espace élève** (comme Go
 
 ### Espace élève
 
+- **Même interface que le professeur** : barre latérale à gauche (« Mes matières », « Mes devoirs », le nom de l'élève et la déconnexion en bas), langue et notifications en haut ; sur téléphone, la barre latérale s'ouvre avec le bouton menu.
+- **Mes devoirs** : tous les devoirs de toutes les matières, en trois onglets : À faire, Manquants, Rendus.
 - **Mes matières** : les matières rejointes, en cartes (nom, classe · niveau, professeur, nombre de cours et de devoirs, devoirs à faire ou manquants). Le bouton **Rejoindre une matière** ouvre une fenêtre pour entrer le code d'invitation du professeur. En dessous : les **devoirs à rendre**, les plus urgents d'abord.
 - **Page d'une matière** : onglet **Cours** (les cours rangés par chapitre, à ouvrir) et onglet **Devoirs** (chaque devoir avec son statut).
 - **Statuts d'un devoir** : **À faire** (pas rendu, date limite pas passée), **Manquant** (pas rendu, date limite passée), **Rendu**, **Rendu en retard** (rendu après la date limite).
@@ -244,6 +246,7 @@ src/
 │   └── api/                      → dépôt et téléchargement de fichiers, chat de l'assistant, état du serveur
 ├── components/
 │   ├── ui/                       → composants shadcn/ui
+│   ├── layout/                   → barre latérale (professeur et élève), langue, notifications
 │   ├── prof/                     → composants de l'espace professeur
 │   └── brand/                    → logo
 └── lib/

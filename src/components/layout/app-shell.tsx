@@ -18,40 +18,56 @@ import { cn } from "@/lib/utils";
 
 type NavUser = { username: string; email: string };
 
-const NAV = [
-  { href: "/prof", label: msg("Tableau de bord"), exact: true },
-  { href: "/prof/niveaux", label: msg("Niveaux et classes"), exact: true },
-  { href: "/prof/matieres", label: msg("Mes matières"), exact: true },
-  { href: "/prof/assistant", label: msg("Assistant de cours"), exact: false },
-];
+export type Area = "prof" | "eleve";
 
-function SidebarBody({ user, onNavigate }: { user: NavUser; onNavigate?: () => void }) {
+/** Liens de la barre latérale. `also` : autres pages où le lien reste actif (ex. la page d'une matière). */
+const NAV: Record<Area, { href: string; label: string; exact: boolean; also?: string[] }[]> = {
+  prof: [
+    { href: "/prof", label: msg("Tableau de bord"), exact: true },
+    { href: "/prof/niveaux", label: msg("Niveaux et classes"), exact: true },
+    { href: "/prof/matieres", label: msg("Mes matières"), exact: true },
+    { href: "/prof/assistant", label: msg("Assistant de cours"), exact: false },
+  ],
+  eleve: [
+    { href: "/eleve", label: msg("Mes matières"), exact: true, also: ["/eleve/matieres"] },
+    { href: "/eleve/devoirs", label: msg("Mes devoirs"), exact: false },
+  ],
+};
+
+const HOME: Record<Area, { href: string; label: string; role: string }> = {
+  prof: { href: "/prof", label: msg("Tableau de bord"), role: msg("Professeur") },
+  eleve: { href: "/eleve", label: msg("Mes matières"), role: msg("Élève") },
+};
+
+function SidebarBody({ user, area, onNavigate }: { user: NavUser; area: Area; onNavigate?: () => void }) {
   const pathname = usePathname();
   const t = useT();
-  const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href));
+  const isActive = ({ href, exact, also }: (typeof NAV)[Area][number]) =>
+    (exact ? pathname === href : pathname.startsWith(href)) || !!also?.some((p) => pathname.startsWith(p));
+  const home = HOME[area];
 
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="flex h-16 items-center px-5">
-        <Link href="/prof" onClick={onNavigate} aria-label={t("Tableau de bord")}>
+        <Link href={home.href} onClick={onNavigate} aria-label={t(home.label)}>
           <Logo />
         </Link>
       </div>
       <nav className="grid grid-cols-1 gap-0.5 px-3 pt-2" aria-label={t("Navigation principale")}>
-        {NAV.map(({ href, label, exact }) => (
+        {NAV[area].map((item) => (
           <Link
-            key={href}
-            href={href}
+            key={item.href}
+            href={item.href}
             onClick={onNavigate}
-            aria-current={isActive(href, exact) ? "page" : undefined}
+            aria-current={isActive(item) ? "page" : undefined}
             className={cn(
               "rounded-md px-3 py-2 text-sm transition-colors",
-              isActive(href, exact)
+              isActive(item)
                 ? "bg-secondary font-semibold text-navy"
                 : "font-medium text-muted-foreground hover:bg-muted hover:text-navy",
             )}
           >
-            {t(label)}
+            {t(item.label)}
           </Link>
         ))}
       </nav>
@@ -65,7 +81,7 @@ function SidebarBody({ user, onNavigate }: { user: NavUser; onNavigate?: () => v
               <Avatar name={user.username} className="size-8 bg-navy text-white" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-navy">{user.username}</span>
-                <span className="block truncate text-xs text-muted-foreground">{t("Professeur")}</span>
+                <span className="block truncate text-xs text-muted-foreground">{t(home.role)}</span>
               </span>
               <ChevronsUpDownIcon className="size-4 text-muted-foreground" />
             </button>
@@ -86,7 +102,7 @@ function SidebarBody({ user, onNavigate }: { user: NavUser; onNavigate?: () => v
   );
 }
 
-export function ProfSidebar(props: { user: NavUser }) {
+export function AppSidebar(props: { user: NavUser; area: Area }) {
   return (
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-border lg:block">
       <SidebarBody {...props} />
@@ -95,7 +111,7 @@ export function ProfSidebar(props: { user: NavUser }) {
 }
 
 /** Barre du haut (ordinateur) : langue et notifications. */
-export function ProfTopBar({ notifications }: { notifications: AppNotification[] }) {
+export function AppTopBar({ notifications }: { notifications: AppNotification[] }) {
   return (
     <div className="sticky top-0 z-20 hidden h-14 items-center justify-end gap-1 border-b border-border bg-muted/85 px-6 backdrop-blur lg:flex lg:px-10">
       <LanguageSwitcher />
@@ -104,11 +120,12 @@ export function ProfTopBar({ notifications }: { notifications: AppNotification[]
   );
 }
 
-export function ProfMobileBar({ notifications, ...props }: { user: NavUser; notifications: AppNotification[] }) {
+export function AppMobileBar({ notifications, ...props }: { user: NavUser; area: Area; notifications: AppNotification[] }) {
   const t = useT();
+  const home = HOME[props.area];
   return (
     <div className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-white px-4 lg:hidden">
-      <Link href="/prof" aria-label={t("Tableau de bord")}>
+      <Link href={home.href} aria-label={t(home.label)}>
         <Logo className="scale-90" />
       </Link>
       <div className="flex items-center gap-0.5">

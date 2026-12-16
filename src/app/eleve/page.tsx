@@ -92,7 +92,12 @@ export default async function StudentHome() {
 
       {pending.length > 0 && (
         <section className="grid grid-cols-1 gap-3">
-          <h2 className="text-lg font-semibold tracking-tight text-navy">{t("Devoirs à rendre")}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold tracking-tight text-navy">{t("Devoirs à rendre")}</h2>
+            <Link href="/eleve/devoirs" className="text-sm font-medium text-primary hover:underline">
+              {t("Voir tous mes devoirs")}
+            </Link>
+          </div>
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-white">
             {pending.map((a) => {
               const s = subjectOf.get(a.subjectId);
