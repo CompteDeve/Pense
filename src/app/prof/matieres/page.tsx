@@ -100,7 +100,9 @@ export default async function SubjectsPage({ searchParams }: { searchParams: Pro
         ))}
 
         <SubjectFormDialog
+          key={current?.id ?? "all"}
           classOptions={classOptions}
+          fixedClass={current ? { id: current.id, label: current.label } : undefined}
           trigger={
             <button className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input bg-transparent text-center transition hover:border-primary hover:bg-white">
               <span className="text-sm font-semibold text-navy">{t("Nouvelle matière")}</span>

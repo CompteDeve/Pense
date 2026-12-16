@@ -22,8 +22,11 @@ export function SubjectFormDialog({
   subject,
   trigger,
   classOptions,
+  fixedClass,
 }: {
   subject?: SubjectValues;
+  /** Classe imposée (page filtrée sur une classe) : affichée sans pouvoir la changer. */
+  fixedClass?: { id: string; label: string };
   trigger?: React.ReactNode;
   /** Classes créées par le professeur, groupées par niveau. */
   classOptions: ClassOptionGroup[];
@@ -77,18 +80,25 @@ export function SubjectFormDialog({
               <Input id="name" name="name" placeholder={t("Mathématiques")} defaultValue={v.name ?? subject?.name} aria-invalid={!!fe.name} autoFocus />
             </FormField>
             <FormField label={t("Classe")} htmlFor="classId" required error={fe.classId}>
-              <NativeSelect id="classId" name="classId" defaultValue={v.classId ?? subject?.classId ?? ""} aria-invalid={!!fe.classId}>
-                <option value="">{editing && !subject.classId ? t("Garder « {level} »", { level: subject.level }) : t("Choisir une classe")}</option>
-                {classOptions.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.options.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </NativeSelect>
+              {fixedClass ? (
+                <>
+                  <input type="hidden" name="classId" value={fixedClass.id} />
+                  <Input id="classId" value={fixedClass.label} readOnly aria-readonly className="cursor-not-allowed bg-muted text-muted-foreground" />
+                </>
+              ) : (
+                <NativeSelect id="classId" name="classId" defaultValue={v.classId ?? subject?.classId ?? ""} aria-invalid={!!fe.classId}>
+                  <option value="">{editing && !subject.classId ? t("Garder « {level} »", { level: subject.level }) : t("Choisir une classe")}</option>
+                  {classOptions.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.options.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </NativeSelect>
+              )}
             </FormField>
           </div>
           <FormField label={t("Description")} htmlFor="description" error={fe.description} hint={t("Facultatif. Ex. : programme, objectifs, horaires…")}>
