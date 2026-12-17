@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { aiLabel } from "@/lib/llm";
 
 export async function GET() {
   try {
     await db.execute(sql`select 1`);
-    return Response.json({ status: "ok" });
+    return Response.json({ status: "ok", ia: aiLabel() });
   } catch {
     return Response.json({ status: "erreur", detail: "base de données injoignable" }, { status: 503 });
   }

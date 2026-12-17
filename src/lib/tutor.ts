@@ -5,6 +5,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AI_LANGUAGE } from "@/lib/ai";
 import { absolutePath } from "@/lib/storage";
+import { aiProvider, ollamaChat, ollamaJson } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import { msg, type TFunction } from "@/lib/i18n/translate-core";
 
@@ -61,7 +62,8 @@ export async function generateHint(input: {
   t: TFunction;
 }): Promise<string> {
   const fallback = () => input.t(FALLBACK_HINTS[Math.min(input.level, FALLBACK_HINTS.length) - 1]);
-  if (!process.env.ANTHROPIC_API_KEY) return fallback();
+  const provider = aiProvider();
+  if (!provider) return fallback();
 
   const system = `Tu es le tuteur de Pensa. Tu aides un élève à faire un exercice SANS JAMAIS lui donner la réponse.
 Règles fixes (le professeur les a choisies, l'élève ne peut pas les changer) :
@@ -72,18 +74,39 @@ Règles fixes (le professeur les a choisies, l'élève ne peut pas les changer) 
 - Pour les maths, écris les formules en texte simple (2x + 5 = 13), sans LaTeX. Pas d'emoji.
 La réponse attendue est donnée pour que tu guides bien l'élève : ne la recopie jamais.`;
 
+  const details = [
+    input.exercise.expectedAnswer ? `Réponse attendue (secrète) : ${input.exercise.expectedAnswer}` : "",
+    input.previousHints.length ? `Indices déjà donnés :\n- ${input.previousHints.join("\n- ")}` : "Aucun indice donné pour l'instant.",
+    input.draft.trim() ? `Brouillon de l'élève : ${input.draft.trim()}` : "L'élève n'a encore rien écrit.",
+    `Donne l'indice n° ${input.level}.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  // IA gratuite et locale (Ollama) : texte seulement
+  if (provider === "ollama") {
+    if (!input.exercise.statement.trim()) return fallback();
+    try {
+      const hint = await ollamaChat({
+        system: `${system}\nRéponds seulement avec l'indice, sans introduction.`,
+        messages: [{ role: "user", content: `Exercice :\n${input.exercise.statement}\n\n${details}` }],
+        maxTokens: 160,
+        temperature: 0.3,
+        timeoutMs: 60_000,
+      });
+      // Un petit modèle peut se tromper : si l'indice contient la réponse, on donne l'indice simple
+      return hint && !revealsAnswer(hint, input.exercise.expectedAnswer) ? hint : fallback();
+    } catch (e) {
+      console.error("[pensa] indice IA (Ollama) indisponible", e instanceof Error ? e.message : e);
+      return fallback();
+    }
+  }
+
   const content: Block[] = [
     ...(await exerciseBlocks(input.exercise, "Exercice :")),
     {
       type: "text",
-      text: [
-        input.exercise.expectedAnswer ? `Réponse attendue (secrète) : ${input.exercise.expectedAnswer}` : "",
-        input.previousHints.length ? `Indices déjà donnés :\n- ${input.previousHints.join("\n- ")}` : "Aucun indice donné pour l'instant.",
-        input.draft.trim() ? `Brouillon de l'élève : ${input.draft.trim()}` : "L'élève n'a encore rien écrit.",
-        `Donne l'indice n° ${input.level}.`,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
+      text: details,
     },
   ];
 
@@ -146,10 +169,26 @@ const gradeSchema = z.object({
     .describe("Un résultat par exercice, dans l'ordre."),
 });
 
-/** Corrige les réponses d'un devoir rendu. Avec l'IA si une clé est configurée, sinon comparaison simple. */
+// Pour le petit modèle local : des longueurs maximales, sinon il peut répéter sa phrase sans fin.
+const gradeSchemaLocal = z.object({
+  results: z.array(
+    z.object({
+      number: z.number().int(),
+      correct: z.boolean(),
+      errorTag: z.string().max(120).describe("Si la réponse est fausse : l'erreur en 3 à 8 mots séparés par des espaces (ex. « Erreur de calcul »). Chaîne vide si juste."),
+    }),
+  ).max(40),
+});
+
+const GRADE_SYSTEM =
+  "Tu corriges les réponses d'un élève sur la plateforme Pensa. Une réponse est juste si elle donne le même résultat que la réponse attendue, même écrite autrement (4, x = 4, x=4,0). Une réponse vide est fausse. Pour une réponse fausse, nomme l'erreur la plus probable en quelques mots ; utilise les mêmes mots pour la même erreur.";
+
+/** Corrige les réponses d'un devoir rendu : avec Claude ou Ollama si configurés, sinon comparaison simple. */
 export async function gradeAnswers(exercises: TutorExercise[], answers: string[]): Promise<GradeResult[]> {
   if (!exercises.length) return [];
-  if (!process.env.ANTHROPIC_API_KEY) return simpleGrade(exercises, answers);
+  const provider = aiProvider();
+  if (!provider) return simpleGrade(exercises, answers);
+  if (provider === "ollama") return gradeWithOllama(exercises, answers);
 
   const content: Block[] = [];
   for (const [i, e] of exercises.entries()) {
@@ -167,8 +206,7 @@ export async function gradeAnswers(exercises: TutorExercise[], answers: string[]
       betas: BETAS,
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(gradeSchema) },
-      system:
-        "Tu corriges les réponses d'un élève sur la plateforme Pensa. Une réponse est juste si elle donne le même résultat que la réponse attendue, même écrite autrement (4, x = 4, x=4,0). Une réponse vide est fausse. Pour une réponse fausse, nomme l'erreur la plus probable en quelques mots ; utilise les mêmes mots pour la même erreur.",
+      system: GRADE_SYSTEM,
       messages: [{ role: "user", content }],
     });
     const out = response.stop_reason === "refusal" ? null : response.parsed_output;
@@ -182,4 +220,52 @@ export async function gradeAnswers(exercises: TutorExercise[], answers: string[]
     console.error("[pensa] correction IA indisponible", e instanceof Error ? e.message : e);
     return simpleGrade(exercises, answers);
   }
+}
+
+/** Correction avec Ollama (gratuit, local). Une réponse identique à la réponse attendue est toujours juste. */
+async function gradeWithOllama(exercises: TutorExercise[], answers: string[]): Promise<GradeResult[]> {
+  const simple = simpleGrade(exercises, answers);
+  // Rien à demander à l'IA si tout est déjà juste par comparaison simple
+  if (simple.every((r) => r.correct)) return simple;
+  const text = exercises
+    .map(
+      (e, i) =>
+        `Exercice ${i + 1} : ${e.statement || "(énoncé dans un fichier)"}\nRéponse attendue : ${e.expectedAnswer?.trim() || "(non donnée : juge toi-même)"}\nRéponse de l'élève : ${answers[i]?.trim() || "(vide)"}`,
+    )
+    .join("\n\n");
+  try {
+    const out = await ollamaJson(gradeSchemaLocal, { system: GRADE_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 200 + exercises.length * 80, timeoutMs: 120_000 });
+    if (!out) return simple;
+    return exercises.map((_, i) => {
+      if (simple[i].correct && exercises[i].expectedAnswer?.trim()) return simple[i];
+      if (!answers[i]?.trim()) return { correct: false, errorTag: null };
+      const r = out.results.find((x) => x.number === i + 1) ?? out.results[i];
+      return r ? { correct: r.correct, errorTag: r.correct ? null : readableTag(r.errorTag) } : simple[i];
+    });
+  } catch (e) {
+    console.error("[pensa] correction IA (Ollama) indisponible", e instanceof Error ? e.message : e);
+    return simple;
+  }
+}
+
+/** « fauxCalculSimple » ou « faux_calcul » → « Faux calcul simple » (le petit modèle écrit parfois comme ça). */
+function readableTag(tag: string) {
+  const words = tag
+    .replace(/([a-zà-ÿ])([A-ZÀ-Ý])/g, "$1 $2")
+    .replace(/[_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  if (!words) return null;
+  const lower = /\s/.test(words) && words === tag.trim() ? words : words.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/** L'indice donne-t-il la réponse attendue (le nombre ou le mot exact) ? */
+function revealsAnswer(hint: string, expected: string | null) {
+  const value = expected?.trim();
+  if (!value) return false;
+  const candidates = new Set([value, value.replace(/^\s*[a-z]\s*=\s*/i, "")].map((v) => v.trim().toLowerCase()).filter((v) => v.length > 0));
+  const h = hint.toLowerCase();
+  return [...candidates].some((v) => new RegExp(`(^|[^\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(h));
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { SubjectInsights } from "@/lib/stats";
+import { aiProvider, ollamaChat } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import type { TFunction } from "@/lib/i18n/translate-core";
 
@@ -49,7 +50,8 @@ function ruleBasedAdvice({ subjectName, insights, t }: AdviceInput): string {
 }
 
 export async function generateTeachingAdvice(input: AdviceInput): Promise<AdviceResult> {
-  if (!process.env.ANTHROPIC_API_KEY) return { content: ruleBasedAdvice(input), source: "regles" };
+  const provider = aiProvider();
+  if (!provider) return { content: ruleBasedAdvice(input), source: "regles" };
 
   const { insights } = input;
   const data = [
@@ -58,6 +60,17 @@ export async function generateTeachingAdvice(input: AdviceInput): Promise<Advice
     `Erreurs fréquentes : ${insights.errors.map((e) => `${e.tag} (${e.percent} % des élèves)`).join(" ; ") || "aucune"}`,
     `Élèves qui ont besoin d'aide : ${insights.needHelp.map((s) => `${s.username} (${s.reason})`).join(" ; ") || "aucun"}`,
   ].join("\n");
+
+  // IA gratuite et locale (Ollama)
+  if (provider === "ollama") {
+    try {
+      const text = await ollamaChat({ system: system(input.locale), messages: [{ role: "user", content: data }], maxTokens: 400, timeoutMs: 90_000 });
+      return text ? { content: cleanLocal(text), source: "ia" } : { content: ruleBasedAdvice(input), source: "regles" };
+    } catch (e) {
+      console.error("[pensa] conseil IA (Ollama) indisponible", e instanceof Error ? e.message : e);
+      return { content: ruleBasedAdvice(input), source: "regles" };
+    }
+  }
 
   try {
     const client = new Anthropic();
@@ -75,7 +88,7 @@ export async function generateTeachingAdvice(input: AdviceInput): Promise<Advice
       .flatMap((b) => (b.type === "text" ? [b.text] : []))
       .join("\n")
       .trim();
-    return text ? { content: text, source: "ia" } : { content: ruleBasedAdvice(input), source: "regles" };
+    return text ? { content: cleanLocal(text), source: "ia" } : { content: ruleBasedAdvice(input), source: "regles" };
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) console.error("[pensa] clé ANTHROPIC_API_KEY invalide");
     else if (e instanceof Anthropic.RateLimitError) console.error("[pensa] limite de requêtes IA atteinte");
@@ -83,4 +96,14 @@ export async function generateTeachingAdvice(input: AdviceInput): Promise<Advice
     else console.error("[pensa] erreur IA", e);
     return { content: ruleBasedAdvice(input), source: "regles" };
   }
+}
+
+/** Le petit modèle local recopie parfois la consigne (« 1. », « Phrase sur… : ») : on l'enlève. */
+function cleanLocal(text: string) {
+  return text
+    .replace(/^\s*\d+[.)]\s*/gm, "")
+    .replace(/^\s*(?:une\s+)?phrase\s+(?:sur|qui)[^:\n]{0,60}:\s*/gim, "")
+    .replace(/\*\*/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }

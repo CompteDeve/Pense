@@ -3,14 +3,16 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AI_LANGUAGE } from "@/lib/ai";
+import { aiProvider, OllamaError, ollamaJson, ollamaStream } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import { msg, type TFunction } from "@/lib/i18n/translate-core";
 
 const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5";
 const BETAS = ["server-side-fallback-2026-07-01"];
 
+/** L'assistant marche avec Claude (clé API) ou avec Ollama (gratuit, local). */
 export function assistantEnabled() {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return aiProvider() !== null;
 }
 
 export const NO_KEY_MESSAGE = msg(
@@ -49,6 +51,10 @@ function client() {
 
 /** Flux de texte de la réponse de l'IA (morceau par morceau). */
 export async function* streamAssistantReply(system: string, history: ChatTurn[], t: TFunction): AsyncGenerator<string> {
+  if (aiProvider() === "ollama") {
+    yield* ollamaStream({ system, messages: history, maxTokens: 4096, temperature: 0.6 });
+    return;
+  }
   const stream = client().beta.messages.stream({
     model: MODEL,
     max_tokens: 64000,
@@ -75,6 +81,12 @@ export async function* streamAssistantReply(system: string, history: ChatTurn[],
 
 /** Message d'erreur simple pour le professeur, dans sa langue. */
 export function friendlyError(error: unknown, t: TFunction): string {
+  if (error instanceof OllamaError) {
+    if (error.kind === "model") return t("Le modèle IA gratuit est en cours de téléchargement (la première fois seulement). Réessayez dans quelques minutes.");
+    if (error.kind === "unreachable") return t("Impossible de joindre l'IA locale (Ollama). Vérifiez qu'elle est bien lancée.");
+    if (error.kind === "timeout") return t("L'IA a mis trop de temps à répondre. Réessayez avec une demande plus courte.");
+    return t("L'IA a rencontré un problème. Réessayez dans un instant.");
+  }
   if (error instanceof Anthropic.AuthenticationError) return t("La clé ANTHROPIC_API_KEY n'est pas valide. Vérifiez le fichier .env.");
   if (error instanceof Anthropic.RateLimitError) return t("L'IA reçoit trop de demandes. Réessayez dans une minute.");
   if (error instanceof Anthropic.APIConnectionError) return t("Impossible de joindre l'IA. Vérifiez la connexion internet du serveur.");
@@ -97,16 +109,36 @@ const assignmentDraftSchema = z.object({
 
 export type AssignmentDraft = z.infer<typeof assignmentDraftSchema>;
 
+// Pour le petit modèle local : des longueurs maximales, sinon il peut répéter sa phrase sans fin.
+const assignmentDraftSchemaLocal = z.object({
+  title: z.string().max(120).describe("Titre court du devoir."),
+  instructions: z.string().max(300).describe("Consignes courtes pour les élèves. Chaîne vide si aucune."),
+  exercises: z
+    .array(
+      z.object({
+        statement: z.string().max(800).describe("Énoncé complet de l'exercice."),
+        expectedAnswer: z.string().max(200).describe("Réponse attendue, courte. Chaîne vide si inconnue."),
+      }),
+    )
+    .max(30),
+});
+
+const EXTRACT_SYSTEM =
+  "Tu transformes un document de cours en devoir pour la plateforme Pensa. Garde les exercices du document, avec leurs réponses du corrigé. Si le document n'a pas d'exercices, crée 3 à 5 exercices courts sur son contenu. Ne mets pas la réponse dans l'énoncé. Écris dans la même langue que le document.";
+
 /** Transforme un texte (cours, fiche d'exercices) en devoir Pensa prêt à relire. */
 export async function extractAssignment(text: string): Promise<AssignmentDraft | null> {
+  if (aiProvider() === "ollama") {
+    const out = await ollamaJson(assignmentDraftSchemaLocal, { system: EXTRACT_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 3000, timeoutMs: 300_000 });
+    return out ? { ...out, exercises: out.exercises.filter((e) => e.statement.trim()).slice(0, 30) } : null;
+  }
   const response = await client().beta.messages.parse({
     model: MODEL,
     max_tokens: 16000,
     betas: BETAS,
     fallbacks: "default",
     output_config: { effort: "low", format: betaZodOutputFormat(assignmentDraftSchema) },
-    system:
-      "Tu transformes un document de cours en devoir pour la plateforme Pensa. Garde les exercices du document, avec leurs réponses du corrigé. Si le document n'a pas d'exercices, crée 3 à 5 exercices courts sur son contenu. Ne mets pas la réponse dans l'énoncé. Écris dans la même langue que le document.",
+    system: EXTRACT_SYSTEM,
     messages: [{ role: "user", content: text }],
   });
   if (response.stop_reason === "refusal" || !response.parsed_output) return null;

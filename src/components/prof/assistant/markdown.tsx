@@ -2,6 +2,7 @@
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { plainMath } from "@/lib/plain-math";
 
 export function Markdown({ children }: { children: string }) {
   return (
@@ -16,7 +17,7 @@ export function Markdown({ children }: { children: string }) {
           ),
         }}
       >
-        {children}
+        {plainMath(children)}
       </ReactMarkdown>
     </div>
   );

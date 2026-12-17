@@ -28,6 +28,30 @@ services:
       - "${MAIL_PORT:-8026}:8025"
       - "${SMTP_PORT_HOST:-1026}:1025"
 
+  # IA gratuite et locale (Ollama) : utilisée quand il n'y a pas de clé ANTHROPIC_API_KEY.
+  # Pas de clé, pas de limite, pas d'internet après le premier téléchargement du modèle.
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Télécharge le modèle la première fois (environ 2 Go pour qwen2.5:3b), puis s'arrête.
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen2.5:3b}"]
+    restart: "no"
+
   app:
     build: .
     restart: unless-stopped
@@ -35,6 +59,8 @@ services:
       db:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      ollama:
         condition: service_started
     # L'application : http://localhost:3000. Changez-le avec APP_PORT dans .env
     ports:
@@ -49,6 +75,9 @@ services:
       MAIL_FROM: "Pensa <no-reply@pensa.local>"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      # IA gratuite par défaut (si ANTHROPIC_API_KEY est vide)
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       MAX_UPLOAD_MB: "100"
       SEED_DEMO: ${SEED_DEMO:-true}
       TZ: Europe/Paris
@@ -56,5 +85,6 @@ services:
       - uploads:/app/uploads
 
 volumes:
+  ollama:
   pgdata:
   uploads:

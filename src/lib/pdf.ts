@@ -2,6 +2,7 @@ import "server-only";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { Lexer, type Token, type Tokens } from "marked";
+import { plainMath } from "@/lib/plain-math";
 
 const FONT_DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), "assets", "fonts");
 const FONTS = {
@@ -376,7 +377,7 @@ export function renderCoursePdf(input: CoursePdfInput): Promise<Buffer> {
     doc.y = y + 14;
 
     // Si le document commence par le même titre, on ne le répète pas
-    const tokens = new Lexer().lex(input.markdown.replace(/\r\n/g, "\n"));
+    const tokens = new Lexer().lex(plainMath(input.markdown).replace(/\r\n/g, "\n"));
     const first = tokens.find((t) => t.type !== "space");
     if (first?.type === "heading" && (first as Tokens.Heading).depth === 1) tokens.splice(tokens.indexOf(first), 1);
     renderTokens(doc, tokens);

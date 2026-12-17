@@ -55,11 +55,11 @@ Cette version contient **l'espace professeur** et **l'espace élève** (comme Go
   - graphique par matière : l'axe affiche le code matière court (pas de texte qui se chevauche) ; le vrai nom s'affiche au survol ou au toucher ;
   - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;
   - **élèves qui ont besoin d'aide** et **élèves autonomes** ;
-  - **conseil de l'IA pour le prochain cours** (Claude). Sans clé API, Pensa donne un conseil simple calculé sans IA.
+  - **conseil de l'IA pour le prochain cours** (Claude ou Ollama, voir « L'IA de Pensa »). Sans IA, Pensa donne un conseil simple calculé avec des règles.
 - **Assistant de cours (IA)** : une interface comme ChatGPT (« Nouveau chat » et l'historique des discussions à gauche). Le professeur discute avec l'IA pour préparer son cours de A à Z (plan, explications, exemples, exercices, corrigés, évaluation). Il peut poser des questions et demander des changements. Les conversations sont sauvegardées.
   - **Publier en PDF** : une réponse de l'IA devient un cours PDF propre, rangé dans un chapitre (existant ou nouveau) de la matière choisie, et visible par les élèves.
   - **Créer un devoir** : l'IA récupère les exercices et les réponses de la réponse ; le formulaire de devoir s'ouvre déjà rempli, le professeur relit puis publie.
-  - Cette partie a besoin de `ANTHROPIC_API_KEY`. Sans clé, la page explique comment l'activer.
+  - Cette partie marche avec Claude ou avec Ollama (gratuit). Sans aucune IA, la page explique comment l'activer.
 
 ### Espace élève
 
@@ -69,7 +69,23 @@ Cette version contient **l'espace professeur** et **l'espace élève** (comme Go
 - **Page d'une matière** : onglet **Cours** (les cours rangés par chapitre, à ouvrir) et onglet **Devoirs** (chaque devoir avec son statut). Filtre par semaine de la date limite : **Toutes les dates**, **Semaine passée**, **Cette semaine**, **Semaine prochaine** (les semaines commencent le lundi).
 - **Statuts d'un devoir** : **À faire** (pas rendu, date limite pas passée), **Manquant** (pas rendu, date limite passée), **Rendu**, **Rendu en retard** (rendu après la date limite).
 - **Faire un devoir** : l'élève lit les consignes et les fichiers du professeur, écrit sa réponse à chaque exercice et peut **demander un indice** à l'IA (jamais la réponse), dans la limite fixée par le professeur. Il peut ajouter une photo ou un PDF de son travail sur papier (obligatoire si le devoir n'a pas d'exercice). Puis **Rendre le devoir** : un seul rendu, les réponses ne changent plus.
-- **Correction** : avec `ANTHROPIC_API_KEY`, l'IA corrige chaque réponse (même écrite autrement : `4`, `x = 4`…) et note l'erreur pour les statistiques du professeur. Sans clé, Pensa compare simplement avec la réponse attendue, et les indices sont des conseils simples (relire l'énoncé, chercher la première étape…). L'élève voit « Juste » ou « À revoir », jamais la réponse attendue.
+- **Correction** : l'IA corrige chaque réponse (même écrite autrement : `4`, `x = 4`…) et note l'erreur pour les statistiques du professeur. Sans IA, Pensa compare simplement avec la réponse attendue, et les indices sont des conseils simples (relire l'énoncé, chercher la première étape…). L'élève voit « Juste » ou « À revoir », jamais la réponse attendue.
+
+## L'IA de Pensa
+
+Pensa choisit l'IA tout seul, dans cet ordre :
+
+| | IA | Prix | Quand |
+|---|---|---|---|
+| 1 | **Claude** (Anthropic) | payant à l'usage, meilleure qualité | si `ANTHROPIC_API_KEY` est remplie |
+| 2 | **Ollama** avec `qwen2.5:3b` | **gratuit**, sans clé, sans limite, marche sans internet | sinon (déjà lancé avec Docker) |
+| 3 | Sans IA | gratuit | si aucune des deux n'est disponible : conseils, indices et correction simples |
+
+- Avec Docker, le service `ollama` démarre avec l'application, et `ollama-pull` télécharge le modèle **la première fois** (environ 2 Go). Pendant ce téléchargement, Pensa utilise les réponses simples sans IA ; l'assistant de cours affiche « Le modèle IA gratuit est en cours de téléchargement ».
+- Il faut environ **4 Go de RAM libre**. Sans carte graphique, un indice prend quelques secondes et une longue réponse de l'assistant peut prendre une minute ou plus.
+- Le petit modèle gratuit est moins précis que Claude. Pensa vérifie donc qu'un indice ne contient pas la réponse attendue (sinon il donne un indice simple), et une réponse identique à la réponse attendue est toujours comptée juste. Les photos et les PDF des exercices ne sont lus que par Claude.
+- Pour voir l'IA utilisée : `http://localhost:3000/api/health` (champ `ia`).
+- Pour un meilleur modèle gratuit (plus lent) : `OLLAMA_MODEL=qwen2.5:7b` dans `.env`, puis `docker compose up -d`.
 
 ## Technologies
 
@@ -81,7 +97,7 @@ Cette version contient **l'espace professeur** et **l'espace élève** (comme Go
 | Base de données | PostgreSQL 16 + Drizzle ORM (migrations SQL dans `drizzle/`) |
 | Authentification | jose (JWT) + bcryptjs |
 | E-mails | Nodemailer (Mailpit en local) |
-| IA | API Claude (`@anthropic-ai/sdk`) |
+| IA | Ollama (gratuit, local, modèle `qwen2.5:3b` par défaut) ou API Claude (`@anthropic-ai/sdk`) |
 | Lancement | Docker + Docker Compose |
 
 ## Démarrer avec Docker (recommandé)
@@ -98,7 +114,7 @@ git clone https://github.com/CompteDeve/pense.git
 cd pense
 ```
 
-**2. (Facultatif) Ajouter votre clé IA et un secret**
+**2. (Facultatif) Ajouter une clé Claude et un secret**
 
 Créez un fichier `.env` à côté de `docker-compose.yml` :
 
@@ -110,7 +126,7 @@ echo "ANTHROPIC_API_KEY=votre-cle" >> .env
 echo "AUTH_SECRET=$(openssl rand -hex 32)" >> .env
 ```
 
-Sans clé IA, tout fonctionne : le conseil est alors généré sans IA. Seul l'assistant de cours a besoin de la clé.
+Sans clé Claude, Pensa utilise **Ollama**, une IA gratuite déjà prévue dans Docker (voir « L'IA de Pensa » plus bas).
 
 **3. Lancer l'application**
 
@@ -230,6 +246,8 @@ Voir `.env.example`. Les principales :
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Envoi des e-mails. Sans `SMTP_HOST`, le code s'affiche dans les logs du serveur |
 | `ANTHROPIC_API_KEY` | Clé de l'API Claude (facultatif ; obligatoire pour l'assistant de cours) |
 | `ANTHROPIC_MODEL` | Modèle Claude utilisé (par défaut `claude-opus-5-5`) |
+| `OLLAMA_URL` | Adresse d'Ollama, l'IA gratuite (dans Docker : `http://ollama:11434`, déjà réglé) |
+| `OLLAMA_MODEL` | Modèle Ollama (par défaut `qwen2.5:3b` ; `qwen2.5:7b` est meilleur mais plus lent) |
 | `UPLOAD_DIR`, `MAX_UPLOAD_MB` | Dossier et taille maximum des fichiers déposés |
 | `SEED_DEMO` | `true` pour créer les données de démo au démarrage du conteneur |
 | `COOKIE_SECURE` | `true` en production derrière HTTPS |
@@ -256,6 +274,7 @@ src/
     ├── i18n/                     → langues (fr, en, ar) : dictionnaires dans i18n/messages/, le texte français sert de clé
     ├── notifications.ts          → notifications de la cloche
     ├── stats.ts                  → calculs du tableau de bord
+    ├── llm.ts                    → choix de l'IA (Claude ou Ollama) et appels à Ollama
     ├── ai.ts                     → conseil de l'IA
     ├── tutor.ts                  → indices et correction des devoirs (IA, ou sans IA)
     ├── student.ts                → données de l'espace élève
