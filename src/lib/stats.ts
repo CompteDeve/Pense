@@ -98,13 +98,20 @@ export type SubjectInsights = {
   errors: ErrorInsight[];
   needHelp: (StudentInsight & { reason: string })[];
   autonomous: StudentInsight[];
+  /** Tous les élèves actifs, les plus en difficulté en premier. */
+  students: StudentInsight[];
+  /** Exercices faits au total, et part des réponses justes (%). */
+  attempts: number;
+  successRate: number | null;
+  /** Indices utilisés en moyenne par exercice. */
+  avgHints: number | null;
 };
 
 /** Analyse de la classe à partir des tentatives des élèves. */
 export async function getSubjectInsights(subjectIds: string[]): Promise<Map<string, SubjectInsights>> {
   const t = await getT();
   const result = new Map<string, SubjectInsights>();
-  for (const id of subjectIds) result.set(id, { subjectId: id, activeStudents: 0, errors: [], needHelp: [], autonomous: [] });
+  for (const id of subjectIds) result.set(id, { subjectId: id, activeStudents: 0, errors: [], needHelp: [], autonomous: [], students: [], attempts: 0, successRate: null, avgHints: null });
   if (!subjectIds.length) return result;
 
   const perStudent = await db
@@ -131,9 +138,15 @@ export async function getSubjectInsights(subjectIds: string[]): Promise<Map<stri
     .where(and(inArray(attempts.subjectId, subjectIds), isNotNull(attempts.errorTag)))
     .groupBy(attempts.subjectId, attempts.errorTag);
 
+  const sums = new Map<string, { correct: number; hints: number }>();
   for (const row of perStudent) {
     const s = result.get(row.subjectId)!;
     s.activeStudents++;
+    s.attempts += row.total;
+    const sum = sums.get(row.subjectId) ?? { correct: 0, hints: 0 };
+    sum.correct += row.correct;
+    sum.hints += row.avgHints * row.total;
+    sums.set(row.subjectId, sum);
     const insight: StudentInsight = {
       studentId: row.studentId,
       username: row.username,
@@ -141,6 +154,7 @@ export async function getSubjectInsights(subjectIds: string[]): Promise<Map<stri
       successRate: Math.round((row.correct / row.total) * 100),
       avgHints: Math.round(row.avgHints * 10) / 10,
     };
+    s.students.push(insight);
     if (insight.avgHints >= 2.5) s.needHelp.push({ ...insight, reason: t("{n} indices en moyenne par exercice", { n: insight.avgHints }) });
     else if (insight.successRate < 50) s.needHelp.push({ ...insight, reason: t("seulement {n} % de réussite", { n: insight.successRate }) });
     else if (insight.successRate >= 90 && insight.avgHints <= 0.5) s.autonomous.push(insight);
@@ -153,6 +167,12 @@ export async function getSubjectInsights(subjectIds: string[]): Promise<Map<stri
   }
 
   for (const s of result.values()) {
+    const sum = sums.get(s.subjectId);
+    if (sum && s.attempts) {
+      s.successRate = Math.round((sum.correct / s.attempts) * 100);
+      s.avgHints = Math.round((sum.hints / s.attempts) * 10) / 10;
+    }
+    s.students.sort((a, b) => a.successRate - b.successRate || b.avgHints - a.avgHints);
     s.errors.sort((a, b) => b.percent - a.percent);
     s.needHelp.sort((a, b) => b.avgHints - a.avgHints || a.successRate - b.successRate);
     s.autonomous.sort((a, b) => b.successRate - a.successRate);
@@ -205,4 +225,46 @@ export async function getHandInCounts(teacherId: string): Promise<HandInCounts> 
   const expected = n(row.expected);
   const handedIn = n(row.handed);
   return { handedIn, late: n(row.late), missing: Math.max(0, expected - handedIn), overdue: n(row.overdue) };
+}
+
+export type AssignmentStat = {
+  id: string;
+  title: string;
+  dueAt: Date | null;
+  exercises: number;
+  /** Élèves inscrits dans la matière. */
+  enrolled: number;
+  handedIn: number;
+  late: number;
+  /** Part des réponses justes (%), null si personne n'a encore répondu. */
+  successRate: number | null;
+  avgHints: number | null;
+};
+
+/** Résultats devoir par devoir d'une matière (les plus récents en premier). */
+export async function getAssignmentStats(subjectId: string): Promise<AssignmentStat[]> {
+  const res = await db.execute<Record<string, unknown>>(sql`
+    select a.id, a.title, a.due_at,
+      (select count(*) from exercises x where x.assignment_id = a.id)::int as exercises,
+      (select count(*) from enrollments e where e.subject_id = a.subject_id)::int as enrolled,
+      (select count(*) from submissions sub where sub.assignment_id = a.id)::int as handed,
+      (select count(*) from submissions sub where sub.assignment_id = a.id and a.due_at is not null and sub.submitted_at > a.due_at)::int as late,
+      (select round(100.0 * count(*) filter (where t.is_correct) / nullif(count(*), 0)) from attempts t where t.assignment_id = a.id)::int as success,
+      (select round(avg(t.hints_used)::numeric, 1) from attempts t where t.assignment_id = a.id)::float as hints
+    from assignments a
+    where a.subject_id = ${subjectId}
+    order by coalesce(a.due_at, a.created_at) desc
+  `);
+  const rows = (Array.isArray(res) ? res : (res as unknown as { rows: Record<string, unknown>[] }).rows) ?? [];
+  return rows.map((r) => ({
+    id: String(r.id),
+    title: String(r.title),
+    dueAt: r.due_at ? new Date(r.due_at as string) : null,
+    exercises: Number(r.exercises ?? 0),
+    enrolled: Number(r.enrolled ?? 0),
+    handedIn: Number(r.handed ?? 0),
+    late: Number(r.late ?? 0),
+    successRate: r.success == null ? null : Number(r.success),
+    avgHints: r.hints == null ? null : Number(r.hints),
+  }));
 }

@@ -6,7 +6,6 @@ import { getClassOptions, getTeacherLevels } from "@/lib/school";
 import { ClassesPerLevelChart, SubjectsPerClassChart } from "@/components/prof/school-charts";
 import { StudentsPerClassChart, StudentsPerLevelChart, StudentsPerSubjectList } from "@/components/prof/students-charts";
 import { buildInsightSubjects } from "@/lib/teacher-data";
-import { ClassInsights } from "@/components/prof/class-insights";
 import { ChartLegend, SubjectsChart } from "@/components/prof/subjects-chart";
 import { ChaptersDonutPicker } from "@/components/prof/chapters-donut";
 import { KpiStrip, PageHeader } from "@/components/prof/page-parts";
@@ -54,6 +53,17 @@ export default async function DashboardPage() {
     }),
     { resources: 0, assignments: 0, exercises: 0 },
   );
+  // Analyse : seulement l'essentiel sur le tableau de bord
+  const allInsights = insightSubjects.map((s) => s.insights);
+  const attemptsTotal = allInsights.reduce((n, i) => n + i.attempts, 0);
+  const topError = allInsights.flatMap((i) => i.errors).sort((a, b) => b.students - a.students || b.percent - a.percent)[0];
+  const analysis = {
+    successRate: attemptsTotal
+      ? Math.round(allInsights.reduce((n, i) => n + (i.successRate ?? 0) * i.attempts, 0) / attemptsTotal)
+      : null,
+    needHelp: new Set(allInsights.flatMap((i) => i.needHelp.map((s) => s.studentId))).size,
+    topError: topError?.tag ?? null,
+  };
   const today = new Intl.DateTimeFormat(intl, { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
   const schoolSection =
@@ -226,13 +236,35 @@ export default async function DashboardPage() {
           </div>
 
 
-          <section className="grid grid-cols-1 gap-4">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight text-navy">{t("Analyse de la classe")}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t("Ce que vos élèves n'ont pas compris, qui aider, et quoi revoir demain.")}</p>
-            </div>
-            <ClassInsights subjects={insightSubjects} />
-          </section>
+          <Card className="min-w-0" data-testid="analysis-summary">
+            <CardHeader className="flex-row items-start justify-between gap-4">
+              <div className="grid grid-cols-1 gap-1.5">
+                <CardTitle>{t("Analyse de la classe")}</CardTitle>
+                <CardDescription>{t("L'essentiel en chiffres. Le détail par élève et par devoir est sur la page d'analyse.")}</CardDescription>
+              </div>
+              <Button asChild variant="outline" size="sm" className="shrink-0">
+                <Link href="/prof/analyse">{t("Voir l'analyse")}</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
+                <div className="bg-white px-4 py-3">
+                  <dt className="text-sm text-muted-foreground">{t("Réussite moyenne")}</dt>
+                  <dd className="mt-1 text-2xl font-semibold text-navy tabular-nums">{analysis.successRate === null ? "—" : `${analysis.successRate} %`}</dd>
+                </div>
+                <div className="bg-white px-4 py-3">
+                  <dt className="text-sm text-muted-foreground">{t("Élèves à aider")}</dt>
+                  <dd className="mt-1 text-2xl font-semibold text-navy tabular-nums">{analysis.needHelp}</dd>
+                </div>
+                <div className="min-w-0 bg-white px-4 py-3">
+                  <dt className="text-sm text-muted-foreground">{t("Erreur la plus fréquente")}</dt>
+                  <dd className="mt-1 truncate text-base font-semibold text-navy" title={analysis.topError ?? undefined}>
+                    {analysis.topError ?? t("Aucune")}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
         </>
       )}
     </div>

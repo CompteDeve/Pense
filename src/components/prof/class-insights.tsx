@@ -22,7 +22,8 @@ export type InsightSubject = {
   advice: { content: string; source: string; createdAt: Date } | null;
 };
 
-export function ClassInsights({ subjects, showPicker = true }: { subjects: InsightSubject[]; showPicker?: boolean }) {
+/** `detailed` : page d'analyse, toutes les erreurs et tous les élèves (pas seulement les premiers). */
+export function ClassInsights({ subjects, showPicker = true, detailed = false }: { subjects: InsightSubject[]; showPicker?: boolean; detailed?: boolean }) {
   const firstWithData = subjects.find((s) => s.insights.activeStudents > 0) ?? subjects[0];
   const [selectedId, setSelectedId] = useState(firstWithData?.id);
   const subject = subjects.find((s) => s.id === selectedId) ?? subjects[0];
@@ -84,7 +85,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
                 <p className="text-sm text-muted-foreground">{t("Aucune erreur répétée. Bravo à la classe !")}</p>
               ) : (
                 <ol className="grid grid-cols-1 gap-4">
-                  {insights.errors.slice(0, 5).map((e, i) => (
+                  {insights.errors.slice(0, detailed ? 20 : 5).map((e, i) => (
                     <li key={e.tag}>
                       <div className="mb-2 flex items-start justify-between gap-3 text-sm">
                         <span className="flex min-w-0 gap-2.5">
@@ -141,7 +142,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
                 <p className="text-sm text-muted-foreground">{t("Personne n'est en difficulté pour l'instant.")}</p>
               ) : (
                 <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {insights.needHelp.slice(0, 8).map((s) => (
+                  {insights.needHelp.slice(0, detailed ? 50 : 8).map((s) => (
                     <li key={s.studentId} className="flex items-center gap-3 rounded-lg border border-border p-3">
                       <Avatar name={s.username} className="size-8 bg-red-50 text-red-700" />
                       <div className="min-w-0">
@@ -166,7 +167,7 @@ export function ClassInsights({ subjects, showPicker = true }: { subjects: Insig
                 <p className="text-sm text-muted-foreground">{t("Pas encore d'élève autonome.")}</p>
               ) : (
                 <ul className="grid grid-cols-1 divide-y divide-border">
-                  {insights.autonomous.slice(0, 5).map((s) => (
+                  {insights.autonomous.slice(0, detailed ? 50 : 5).map((s) => (
                     <li key={s.studentId} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
                       <Avatar name={s.username} className="size-8 bg-emerald-50 text-emerald-700" />
                       <span className="flex-1 truncate text-sm font-medium text-navy">{s.username}</span>

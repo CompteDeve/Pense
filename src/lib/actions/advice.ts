@@ -22,6 +22,7 @@ export async function generateAdviceAction(subjectId: string): Promise<{ error?:
   const advice = await generateTeachingAdvice({ subjectName: subject.name, level: subject.level, insights, locale, t });
   await db.insert(schema.aiAdvice).values({ subjectId: subject.id, content: advice.content, source: advice.source });
   revalidatePath("/prof");
+  revalidatePath("/prof/analyse");
   revalidatePath(`/prof/matieres/${subject.id}`);
   return {};
 }

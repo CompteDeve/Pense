@@ -16,7 +16,7 @@ import { MAX_UPLOAD_MB } from "@/lib/storage";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
 import { isImageFile } from "@/lib/assignment-files";
 import { EmptyState, KpiStrip } from "@/components/prof/page-parts";
-import { ClassInsights } from "@/components/prof/class-insights";
+import { SubjectAnalysis } from "@/components/prof/subject-analysis";
 import { SubjectFormDialog } from "@/components/prof/subject-form-dialog";
 import { SubjectTabs } from "@/components/prof/subject-tabs";
 import { resourceLabel, resourceType } from "@/lib/resource-type";
@@ -587,7 +587,7 @@ export default async function SubjectPage({ params }: Params) {
             chapitres: chapitresPanel,
             devoirs: devoirsPanel,
             eleves: elevesPanel,
-            analyse: <ClassInsights subjects={[insightSubject]} showPicker={false} />,
+            analyse: <SubjectAnalysis subject={insightSubject} enrolled={summary.students} />,
           }}
         />
       </Suspense>
