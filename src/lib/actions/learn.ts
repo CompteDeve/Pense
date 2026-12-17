@@ -10,6 +10,7 @@ import { msg } from "@/lib/i18n/translate-core";
 import { removeStored } from "@/lib/storage";
 import { checkAssignmentFile, realFile, storeAssignmentFile } from "@/lib/assignment-upload";
 import { generateHint, gradeAnswers } from "@/lib/tutor";
+import { isClosed } from "@/lib/assignment-status";
 import type { FormState } from "@/lib/validation";
 
 const { assignments, exercises, enrollments, submissions, hintRequests, assignmentFiles, attempts } = schema;
@@ -24,6 +25,8 @@ async function exerciseForStudent(exerciseId: string, studentId: string) {
       expectedAnswer: exercises.expectedAnswer,
       assignmentId: assignments.id,
       maxHints: assignments.maxHints,
+      dueAt: assignments.dueAt,
+      lockAfterDue: assignments.lockAfterDue,
     })
     .from(exercises)
     .innerJoin(assignments, eq(assignments.id, exercises.assignmentId))
@@ -53,6 +56,7 @@ export async function requestHintAction(exerciseId: string, draft: string): Prom
   const exercise = await exerciseForStudent(exerciseId, student.id);
   if (!exercise) return { ok: false, error: t("Exercice introuvable.") };
   if (await alreadySubmitted(exercise.assignmentId, student.id)) return { ok: false, error: t("Ce devoir est déjà rendu.") };
+  if (isClosed(exercise)) return { ok: false, error: t("La date limite est passée : ce devoir ne peut plus être rendu.") };
 
   const previous = await db
     .select({ hint: hintRequests.hint })
@@ -96,13 +100,14 @@ export async function submitAssignmentAction(_prev: FormState, formData: FormDat
   if (!z.uuid().safeParse(assignmentId).success) return { error: msg("Devoir introuvable.") };
 
   const [assignment] = await db
-    .select({ id: assignments.id, subjectId: assignments.subjectId })
+    .select({ id: assignments.id, subjectId: assignments.subjectId, dueAt: assignments.dueAt, lockAfterDue: assignments.lockAfterDue })
     .from(assignments)
     .innerJoin(enrollments, and(eq(enrollments.subjectId, assignments.subjectId), eq(enrollments.studentId, student.id)))
     .where(eq(assignments.id, assignmentId))
     .limit(1);
   if (!assignment) return { error: msg("Devoir introuvable.") };
   if (await alreadySubmitted(assignment.id, student.id)) return { error: msg("Ce devoir est déjà rendu.") };
+  if (isClosed(assignment)) return { error: msg("La date limite est passée : ce devoir ne peut plus être rendu.") };
 
   const list = await db
     .select({ id: exercises.id, position: exercises.position, statement: exercises.statement, expectedAnswer: exercises.expectedAnswer })

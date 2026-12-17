@@ -173,6 +173,8 @@ export const assignments = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     maxHints: integer("max_hints").notNull().default(3),
     neverGiveAnswer: boolean("never_give_answer").notNull().default(true),
+    /** Si vrai : l'élève ne peut plus rendre le devoir après la date limite. */
+    lockAfterDue: boolean("lock_after_due").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("assignments_subject_idx").on(t.subjectId)],

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { asc, desc, eq, sql } from "drizzle-orm";
-import { ArrowLeftIcon, ExternalLinkIcon, FileTextIcon, PaperclipIcon, PencilIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon, FileTextIcon, LockIcon, PaperclipIcon, PencilIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
 import { deleteSubjectAction, getOwnedSubject, removeStudentAction } from "@/lib/actions/subjects";
@@ -287,6 +287,12 @@ export default async function SubjectPage({ params }: Params) {
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <Badge variant="soft">{t("{n} exercice(s)", { n: list.length })}</Badge>
                         <Badge variant="outline">{t("{n} indice(s) max", { n: a.maxHints })}</Badge>
+                        {a.lockAfterDue && a.dueAt && (
+                          <Badge variant="outline" data-testid="lock-badge">
+                            <LockIcon />
+                            {t("Fermé après la date limite")}
+                          </Badge>
+                        )}
                         {a.dueAt && (
                           <Badge variant={late ? "warning" : "outline"}>
                             {t(late ? "Terminé le {date}" : "Pour le {date}", { date: formatDate(a.dueAt, true, intl) })}

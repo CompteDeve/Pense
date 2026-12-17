@@ -1,0 +1,1 @@
+ALTER TABLE "assignments" ADD COLUMN "lock_after_due" boolean DEFAULT false NOT NULL;

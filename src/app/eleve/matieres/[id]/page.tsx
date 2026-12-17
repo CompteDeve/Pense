@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
-import { ArrowLeftIcon, ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { requireStudent } from "@/lib/auth/session";
 import { getI18n } from "@/lib/i18n/server";
 import { getSubjectChapters } from "@/lib/chapters";
 import { getEnrolledSubject, getStudentAssignments } from "@/lib/student";
-import { assignmentStatus } from "@/lib/assignment-status";
+import { toFeedItems, weekRanges } from "@/lib/assignment-weeks";
+import { AssignmentFeed } from "@/components/assignment-feed";
 import { resourceLabel, resourceType } from "@/lib/resource-type";
 import { chapterHeading } from "@/lib/chapter-label";
 import { EmptyState } from "@/components/prof/page-parts";
-import { StatusBadge } from "@/components/status-badge";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ onglet?: string }> };
@@ -41,7 +41,6 @@ export default async function StudentSubjectPage({ params, searchParams }: Param
     db.select().from(schema.resources).where(eq(schema.resources.subjectId, subject.id)).orderBy(asc(schema.resources.createdAt)),
     getStudentAssignments([subject.id], student.id),
   ]);
-  const now = new Date();
   const tabs = [
     { value: "cours", label: t("Cours"), count: resources.length },
     { value: "devoirs", label: t("Devoirs"), count: assignments.length },
@@ -135,26 +134,10 @@ export default async function StudentSubjectPage({ params, searchParams }: Param
       ) : assignments.length === 0 ? (
         <EmptyState title={t("Aucun devoir pour l'instant")} text={t("Votre professeur n'a pas encore publié de devoir dans cette matière.")} />
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-white">
-          {assignments.map((a) => (
-            <li key={a.id}>
-              <Link href={`/eleve/devoirs/${a.id}`} className="flex items-center gap-3 px-4 py-4 transition hover:bg-muted/50 sm:px-5" data-testid="assignment-row">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-navy">{a.title}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {a.dueAt ? t("Pour le {date}", { date: formatDate(a.dueAt, true, intl) }) : t("Pas de date limite")}
-                    {" · "}
-                    {a.submittedAt
-                      ? t("Rendu le {date}", { date: formatDate(a.submittedAt, true, intl) })
-                      : t("Publié le {date}", { date: formatDate(a.createdAt, false, intl) })}
-                  </span>
-                </span>
-                <StatusBadge status={assignmentStatus(a.dueAt, a.submittedAt, now)} />
-                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <AssignmentFeed
+          items={toFeedItems(assignments, new Map([[subject.id, { name: subject.name, className: subject.className, color: subject.color }]]), t, intl)}
+          ranges={weekRanges(t, intl)}
+        />
       )}
     </div>
   );

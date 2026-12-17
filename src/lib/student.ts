@@ -72,6 +72,7 @@ export async function getStudentAssignments(subjectIds: string[], studentId: str
       subjectId: assignments.subjectId,
       title: assignments.title,
       dueAt: assignments.dueAt,
+      lockAfterDue: assignments.lockAfterDue,
       createdAt: assignments.createdAt,
       exercises: sql<number>`(select count(*) from exercises x where x.assignment_id = "assignments"."id")`.mapWith(Number),
       submittedAt: submissions.submittedAt,
@@ -93,6 +94,7 @@ export async function getStudentAssignment(assignmentId: string, studentId: stri
       dueAt: assignments.dueAt,
       createdAt: assignments.createdAt,
       maxHints: assignments.maxHints,
+      lockAfterDue: assignments.lockAfterDue,
       subjectName: subjects.name,
       subjectColor: subjects.color,
     })

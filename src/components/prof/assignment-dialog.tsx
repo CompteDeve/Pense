@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Trash2Icon } from "lucide-react";
+import { LockIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { createAssignmentAction } from "@/lib/actions/content";
 import { FormAlert, FormField } from "@/components/form-field";
@@ -15,6 +15,7 @@ import type { FormState } from "@/lib/validation";
 import { useT } from "@/lib/i18n/client";
 import { Rich } from "@/components/rich-text";
 import { FilePicker } from "@/components/file-picker";
+import { cn } from "@/lib/utils";
 
 let nextKey = 1;
 
@@ -47,6 +48,8 @@ export function AssignmentDialog({ subjectId, initial, open: openProp, onOpenCha
   const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(initial));
   const [assignmentFile, setAssignmentFile] = useState<File | null>(null);
+  // Date limite : l'option « refuser après la date limite » n'a de sens qu'avec une date
+  const [due, setDue] = useState("");
   const updateRow = (key: number, patch: Partial<Row>) => setRows((r) => r.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
     // Les fichiers sont gardés dans l'état : on les ajoute ici, dans l'ordre des exercices
@@ -60,6 +63,7 @@ export function AssignmentDialog({ subjectId, initial, open: openProp, onOpenCha
       setOpen(false);
       setRows([emptyRow()]);
       setAssignmentFile(null);
+      setDue("");
       onPublished?.();
     }
     return result;
@@ -89,7 +93,7 @@ export function AssignmentDialog({ subjectId, initial, open: openProp, onOpenCha
           </FormField>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label={t("À rendre pour le")} htmlFor="a-due" error={fe.dueAt} hint={t("Facultatif.")}>
-              <Input id="a-due" name="dueAt" type="datetime-local" />
+              <Input id="a-due" name="dueAt" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
             </FormField>
             <FormField label={t("Indices maximum par exercice")} htmlFor="a-hints" error={fe.maxHints}>
               <NativeSelect id="a-hints" name="maxHints" defaultValue="3">
@@ -101,6 +105,23 @@ export function AssignmentDialog({ subjectId, initial, open: openProp, onOpenCha
               </NativeSelect>
             </FormField>
           </div>
+          <label
+            className={cn(
+              "flex items-start gap-3 rounded-lg border border-border px-3.5 py-3 text-sm transition",
+              due ? "cursor-pointer hover:bg-muted/50" : "cursor-not-allowed opacity-60",
+            )}
+          >
+            <input type="checkbox" name="lockAfterDue" disabled={!due} className="mt-0.5 size-4 shrink-0 accent-primary" data-testid="lock-after-due" />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 font-medium text-navy">
+                <LockIcon className="size-3.5 shrink-0" />
+                {t("Refuser les rendus après la date limite")}
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {due ? t("Après la date limite, l'élève ne peut plus rendre ce devoir : il reste « Manquant ».") : t("Choisissez d'abord une date limite.")}
+              </span>
+            </span>
+          </label>
           <FormField label={t("Fichier du devoir")} htmlFor="a-file" hint={t("Facultatif. Le devoir complet en PDF ou en photo (10 Mo max).")}>
             <FilePicker file={assignmentFile} onChange={setAssignmentFile} label={t("Ajouter un PDF ou une image")} />
           </FormField>

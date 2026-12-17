@@ -3,11 +3,8 @@ import Link from "next/link";
 import { BookOpenIcon, ClipboardListIcon } from "lucide-react";
 import { requireStudent } from "@/lib/auth/session";
 import { PageHeader, EmptyState } from "@/components/prof/page-parts";
-import { StatusBadge } from "@/components/status-badge";
 import { getI18n } from "@/lib/i18n/server";
-import { getStudentAssignments, getStudentSubjects } from "@/lib/student";
-import { assignmentStatus } from "@/lib/assignment-status";
-import { formatDate } from "@/lib/utils";
+import { getStudentSubjects } from "@/lib/student";
 import { JoinDialog } from "./join-dialog";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,20 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function StudentHome() {
   const student = await requireStudent();
-  const { t, intl } = await getI18n();
+  const { t } = await getI18n();
   const subjects = await getStudentSubjects(student.id, t);
-  const assignments = await getStudentAssignments(
-    subjects.map((s) => s.id),
-    student.id,
-  );
-  const now = new Date();
-  const subjectOf = new Map(subjects.map((s) => [s.id, s]));
-  // Devoirs pas encore rendus : les plus urgents d'abord (ceux sans date limite à la fin)
-  const pending = assignments
-    .filter((a) => !a.submittedAt)
-    .sort((a, b) => (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity))
-    .slice(0, 6);
-
   return (
     <div className="grid grid-cols-1 gap-8">
       <PageHeader
@@ -90,37 +75,6 @@ export default async function StudentHome() {
         </ul>
       )}
 
-      {pending.length > 0 && (
-        <section className="grid grid-cols-1 gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-navy">{t("Devoirs à rendre")}</h2>
-            <Link href="/eleve/devoirs" className="text-sm font-medium text-primary hover:underline">
-              {t("Voir tous mes devoirs")}
-            </Link>
-          </div>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-white">
-            {pending.map((a) => {
-              const s = subjectOf.get(a.subjectId);
-              return (
-                <li key={a.id}>
-                  <Link href={`/eleve/devoirs/${a.id}`} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-muted/50 sm:px-5">
-                    <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: s?.color }} aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-navy">{a.title}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {s?.name}
-                        {" · "}
-                        {a.dueAt ? t("Pour le {date}", { date: formatDate(a.dueAt, true, intl) }) : t("Pas de date limite")}
-                      </span>
-                    </span>
-                    <StatusBadge status={assignmentStatus(a.dueAt, a.submittedAt, now)} />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

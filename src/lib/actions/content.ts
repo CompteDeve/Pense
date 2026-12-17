@@ -194,6 +194,8 @@ export async function createAssignmentAction(_prev: FormState, formData: FormDat
           dueAt: data.dueAt,
           maxHints: data.maxHints,
           neverGiveAnswer: true,
+          // Seulement avec une date limite
+          lockAfterDue: !!data.dueAt && formData.get("lockAfterDue") === "on",
         })
         .returning({ id: schema.assignments.id });
       const exerciseIds = data.exercises.length

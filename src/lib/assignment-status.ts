@@ -9,6 +9,11 @@ export function assignmentStatus(dueAt: Date | string | null, submittedAt: Date 
   return due && due < now ? "missing" : "todo";
 }
 
+/** Le devoir ne peut plus être rendu : date limite passée et le professeur refuse les rendus en retard. */
+export function isClosed(a: { dueAt: Date | string | null; lockAfterDue: boolean; submittedAt?: Date | string | null }, now = new Date()) {
+  return !a.submittedAt && a.lockAfterDue && !!a.dueAt && new Date(a.dueAt) < now;
+}
+
 export const STATUS_LABEL: Record<AssignmentStatus, string> = {
   todo: msg("À faire"),
   missing: msg("Manquant"),
