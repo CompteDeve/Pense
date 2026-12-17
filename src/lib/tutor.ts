@@ -147,12 +147,29 @@ function normalize(s: string) {
     .replace(/\.$/, "");
 }
 
+/** Valeur d'un nombre écrit simplement : « 4 », « -2,5 », « 8/10 ». Null sinon. */
+function numberValue(s: string): number | null {
+  const m = normalize(s).match(/^(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);
+  if (!m) return null;
+  const top = Number(m[1]);
+  const bottom = m[2] === undefined ? 1 : Number(m[2]);
+  return bottom === 0 ? null : top / bottom;
+}
+
+/** Même réponse, même écrite autrement (« x = 4 » et « 4 », « 4/5 » et « 8/10 », « 0,5 » et « 1/2 ») ? */
+function sameAnswer(answer: string, expected: string) {
+  if (normalize(answer) === normalize(expected)) return true;
+  const a = numberValue(answer);
+  const b = numberValue(expected);
+  return a !== null && b !== null && Math.abs(a - b) < 1e-9;
+}
+
 function simpleGrade(exercises: TutorExercise[], answers: string[]): GradeResult[] {
   return exercises.map((e, i) => {
     const answer = answers[i]?.trim() ?? "";
     // Sans réponse attendue, on ne peut pas corriger : une réponse donnée compte comme faite
     if (!e.expectedAnswer?.trim()) return { correct: answer.length > 0, errorTag: null };
-    return { correct: answer.length > 0 && normalize(answer) === normalize(e.expectedAnswer), errorTag: null };
+    return { correct: answer.length > 0 && sameAnswer(answer, e.expectedAnswer), errorTag: null };
   });
 }
 

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AI_LANGUAGE } from "@/lib/ai";
 import { aiProvider, chatJson, chatStream, OllamaError, switchToLocalAi } from "@/lib/llm";
 import { GeminiError } from "@/lib/gemini";
+import { plainMath } from "@/lib/plain-math";
 import type { Locale } from "@/lib/i18n/config";
 import { msg, type TFunction } from "@/lib/i18n/translate-core";
 
@@ -134,7 +135,7 @@ export type AssignmentDraft = z.infer<typeof assignmentDraftSchema>;
 // Pour le petit modèle local : des longueurs maximales, sinon il peut répéter sa phrase sans fin.
 const assignmentDraftSchemaLocal = z.object({
   title: z.string().max(120).describe("Titre court du devoir."),
-  instructions: z.string().max(300).describe("Consignes courtes pour les élèves. Chaîne vide si aucune."),
+  instructions: z.string().max(200).describe("Consignes courtes pour les élèves (une ou deux phrases). Chaîne vide si aucune."),
   exercises: z
     .array(
       z.object({
@@ -145,6 +146,14 @@ const assignmentDraftSchemaLocal = z.object({
     .max(30),
 });
 
+/** Texte coupé à la limite de longueur : on garde seulement les phrases complètes. */
+function wholeSentences(text: string, max: number) {
+  const s = text.trim();
+  if (s.length < max - 5) return s;
+  const end = Math.max(s.lastIndexOf(". "), s.lastIndexOf(".\n"), s.endsWith(".") ? s.length - 1 : -1);
+  return end > 0 ? s.slice(0, end + 1) : s;
+}
+
 const EXTRACT_SYSTEM =
   "Tu transformes un document de cours en devoir pour la plateforme Pensa. Garde les exercices du document, avec leurs réponses du corrigé. Si le document n'a pas d'exercices, crée 3 à 5 exercices courts sur son contenu. Ne mets pas la réponse dans l'énoncé. Écris dans la même langue que le document.";
 
@@ -152,8 +161,17 @@ const EXTRACT_SYSTEM =
 export async function extractAssignment(text: string): Promise<AssignmentDraft | null> {
   const provider = aiProvider();
   if (provider === "gemini" || provider === "ollama") {
-    const out = await chatJson(assignmentDraftSchemaLocal, { system: EXTRACT_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 3000, timeoutMs: 300_000 });
-    return out ? { ...out, exercises: out.exercises.filter((e) => e.statement.trim()).slice(0, 30) } : null;
+    // Formules LaTeX remises en texte simple ; une limite de longueur courte pour le petit modèle
+    const out = await chatJson(assignmentDraftSchemaLocal, { system: EXTRACT_SYSTEM, messages: [{ role: "user", content: plainMath(text) }], maxTokens: 1500, timeoutMs: 300_000 });
+    if (!out) return null;
+    return {
+      title: plainMath(out.title),
+      instructions: wholeSentences(plainMath(out.instructions), 200),
+      exercises: out.exercises
+        .filter((e) => e.statement.trim())
+        .slice(0, 30)
+        .map((e) => ({ statement: plainMath(e.statement), expectedAnswer: plainMath(e.expectedAnswer) })),
+    };
   }
   let response;
   try {

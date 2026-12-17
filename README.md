@@ -9,67 +9,83 @@
 
 ## L'idée
 
-- **L'élève** fait ses exercices avec un tuteur IA qui **ne donne jamais la réponse** : seulement des indices.
-- **Le professeur** voit **les erreurs de toute la classe**, **qui a besoin d'aide**, et l'IA lui dit **quoi revoir demain**.
+Aujourd'hui, un élève peut demander la réponse à une IA et la recopier. Il n'apprend rien, et le professeur ne voit pas ce que la classe n'a pas compris.
 
-Cette version contient **l'espace professeur** et **l'espace élève** (comme Google Classroom) : l'élève rejoint une matière avec un code, lit les cours, fait les devoirs avec des indices de l'IA et les rend.
+Pensa change ça :
+
+- **L'élève** fait ses devoirs avec un tuteur IA qui **ne donne jamais la réponse**, seulement des indices, du plus léger au plus précis.
+- **Le professeur** voit **les erreurs de toute la classe**, **qui a besoin d'aide**, et l'IA lui dit **quoi revoir au prochain cours**. Un **assistant IA** l'aide à préparer ses cours, puis à les publier en PDF ou en devoir.
+
+Il y a deux espaces, comme Google Classroom : un pour le **professeur**, un pour l'**élève**. L'élève rejoint une matière avec un **code d'invitation**.
+
+## Le parcours de A à Z
+
+1. Le professeur crée son compte, puis ses **niveaux** et ses **classes** (ex. Collège → 3ème année collège B).
+2. Il crée une **matière** dans une classe. Pensa lui donne un **code d'invitation** à partager.
+3. Il organise la matière en **chapitres** et y dépose ses **cours** (PDF, Word, vidéos, liens…).
+4. Avec l'**Assistant IA**, il prépare un cours ; il le publie **en PDF** dans un chapitre, ou en fait un **devoir** déjà rempli.
+5. L'élève crée son compte, entre le code et voit la matière : les cours par chapitre et les devoirs avec leur statut.
+6. L'élève fait le devoir : il demande des **indices** à l'IA, écrit ses réponses et **rend** le devoir. L'IA corrige.
+7. Le professeur reçoit une **notification**, voit les **rendus**, et la page **Analyse de la classe** lui montre les erreurs fréquentes, les élèves à aider et le **conseil de l'IA**.
 
 ## Fonctionnalités
 
-**Comptes**
-- Inscription en choisissant **Professeur** ou **Élève** (nom d'utilisateur, e-mail, mot de passe), puis connexion avec l'e-mail et le mot de passe.
-- Connexion avec l'e-mail **ou** le nom d'utilisateur.
-- **Mot de passe oublié** en 3 pages : 1) on entre son e-mail, 2) on entre le code à 6 chiffres reçu (valable 15 min, 5 essais max ; si le code est faux, un message d'erreur s'affiche et le champ se vide), 3) si le code est correct, on choisit un nouveau mot de passe.
-- Sessions sécurisées (cookie `httpOnly` signé), mots de passe chiffrés avec bcrypt.
-- Chaque utilisateur est envoyé vers **son espace** ; un élève ne peut pas ouvrir l'espace professeur.
+### Comptes
+- Inscription en choisissant **Professeur** ou **Élève** (nom d'utilisateur, e-mail, mot de passe), puis connexion avec l'e-mail **ou** le nom d'utilisateur.
+- **Mot de passe oublié** en 3 pages : l'e-mail, puis le **code à 6 chiffres** reçu par e-mail (valable 15 minutes, 5 essais), puis le nouveau mot de passe.
+- Mots de passe chiffrés (bcrypt), session dans un cookie `httpOnly` signé. Chacun arrive dans **son espace** ; un élève ne peut pas ouvrir l'espace professeur.
 
-**Langues : français, anglais, arabe**
-- Un bouton avec un globe, en haut de chaque page, permet de choisir **Français**, **English** ou **العربية**. Toute l'application change de langue (menus, pages, messages d'erreur, e-mails, conseils de l'IA, réponses de l'assistant).
-- En arabe, la page passe de droite à gauche (RTL) : menu à droite, textes alignés à droite. Les cours PDF écrits en arabe sont aussi mis en page de droite à gauche.
-- Le choix est gardé dans un cookie (`pensa_lang`, 1 an). Les contenus écrits par les utilisateurs (noms de matières, titres de cours…) restent dans la langue où ils ont été écrits.
-
-**Notifications**
-- Une cloche en haut de l'application montre les nouveautés des 14 derniers jours, avec un badge rouge pour les non lues :
-  - professeur : un élève a rejoint une matière ; un élève a rendu un devoir (bouton « Rendre le devoir »), avec la date, le statut **À temps** ou **En retard** (par rapport à la date limite) et le nombre d'exercices réussis ;
-  - élève : nouveau cours, nouveau devoir, devoir pas encore rendu qui se termine bientôt. Un clic ouvre le cours ou le devoir.
-- Ouvrir la liste marque les notifications comme lues.
-
-**Espace professeur**
-- **Niveaux et classes** (avant les matières) : le professeur crée ses niveaux depuis une liste — Primaire, Collège, Lycée, Universitaire (le nom s'affiche dans la langue choisie). Dans chaque niveau, il crée des classes choisies dans la liste des classes de ce niveau (ex. « 3ème année collège »), avec un groupe facultatif (ex. « B ») ou un nom libre (« Autre »). Ordre : **Niveau → Classe → Matière**.
-- **Matières** : nom*, classe* (choisie parmi les classes créées), description, couleur. Chaque matière reçoit **deux codes uniques** qui ne changent jamais :
-  - le **code d'invitation** (ex. `MAT-7K3QX9`), à partager avec les élèves (comme Google Classroom) : bouton « Copier l'invitation », et sur téléphone un bouton « Partager » (WhatsApp, SMS, e-mail…) ;
-  - le **code matière** court (ex. `MAT482`), qui identifie la matière dans les tableaux et les graphiques.
-- **Chapitres** : chaque matière est organisée en chapitres (nom, description). Pensa les numérote tout seul : « Chapitre 1 », « Chapitre 2 »… en titre, le nom donné par le professeur en sous-titre, puis les cours du chapitre. On crée un chapitre, puis on ajoute les cours dedans. Le graphique en anneau « Cours par chapitre » est dans le tableau de bord.
-- **Cours** (dans un chapitre) : dépôt de fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec barre de progression) ou de liens (YouTube…).
-- **Devoirs** : titre, consignes, date limite, nombre maximum d'indices, liste d'exercices avec la réponse attendue. Option **« Refuser les rendus après la date limite »** : après la date, l'élève ne peut plus rendre le devoir (il reste « Manquant », avec un cadenas). Sans cette option, l'élève peut rendre en retard. Règle fixe : l'IA ne donne jamais la réponse.
-  - **Fichiers** : le professeur peut joindre le devoir complet (PDF ou photo), et une photo ou un PDF à chaque exercice. Un exercice peut avoir un énoncé écrit, un fichier, ou les deux. Formats : PDF, PNG, JPG, WEBP, GIF — 10 Mo max par fichier. Seuls le professeur et les élèves inscrits peuvent ouvrir ces fichiers.
-  - **Rendus** : sur chaque devoir, « Voir les rendus » montre chaque élève avec son statut (À faire, Manquant, Rendu, Rendu en retard), la date, le score et le fichier rendu.
-- **Élèves** : liste des inscrits, réussite, indices utilisés, statut (À aider / En progrès / Autonome), possibilité de retirer un élève.
-- **Tableau de bord** :
-  - graphique « Classes par niveau » et graphique « Matières par classe » ;
-  - **Vos élèves** : élèves par niveau (anneau), élèves par classe (barres) et élèves par matière (classement) ;
-  - nombre de niveaux, de classes, de matières, d'élèves, de cours et de devoirs ;
-  - **devoirs rendus** (dont en retard) et **devoirs non rendus** (dont après la date limite), pour tous les élèves inscrits. Un devoir est « rendu » quand l'élève a cliqué sur « Rendre le devoir » ;
-  - tableau « Vos matières » : les 10 plus récentes d'abord (avec la classe, le niveau, le code matière, le code d'invitation et la date de création) ; les flèches en haut et en bas affichent les 10 suivantes ou précédentes ;
-  - graphique en anneau « Cours par chapitre » pour chaque matière ;
-  - graphique par matière : l'axe affiche le code matière court (pas de texte qui se chevauche) ; le vrai nom s'affiche au survol ou au toucher ;
-  - **erreurs fréquentes de la classe** (ex. « 64 % se trompent de signe ») ;
-  - **élèves qui ont besoin d'aide** et **élèves autonomes** ;
-  - **conseil de l'IA pour le prochain cours** (Claude ou Ollama, voir « L'IA de Pensa »). Sans IA, Pensa donne un conseil simple calculé avec des règles.
-- **Assistant de cours (IA)** : une interface comme ChatGPT (« Nouveau chat » et l'historique des discussions à gauche). Le professeur discute avec l'IA pour préparer son cours de A à Z (plan, explications, exemples, exercices, corrigés, évaluation). Il peut poser des questions et demander des changements. Les conversations sont sauvegardées.
-  - **Publier en PDF** : une réponse de l'IA devient un cours PDF propre, rangé dans un chapitre (existant ou nouveau) de la matière choisie, et visible par les élèves.
-  - **Créer un devoir** : l'IA récupère les exercices et les réponses de la réponse ; le formulaire de devoir s'ouvre déjà rempli, le professeur relit puis publie.
-  - Cette partie marche avec Claude ou avec Ollama (gratuit). Sans aucune IA, la page explique comment l'activer.
+### Espace professeur
+- **Barre latérale** : Tableau de bord, Niveaux et classes, Mes matières, Analyse de la classe, et la section **Assistant IA** (un bouton « Nouveau chat » et les discussions récentes).
+- **Niveaux et classes** : niveaux choisis dans une liste (Primaire, Collège, Lycée, Universitaire), puis les classes de chaque niveau, avec un groupe facultatif (ex. « B ») ou un nom libre.
+- **Matières** : nom, classe, description, couleur. Chaque matière a deux codes qui ne changent jamais :
+  - le **code d'invitation** (ex. `MAT-7K3QX9`) pour les élèves, avec un bouton **Inviter** (copier) et, sur téléphone, **Partager** (WhatsApp, SMS…) ;
+  - le **code matière** court (ex. `MAT482`), utilisé dans les tableaux et les graphiques.
+- **Chapitres** : numérotés tout seuls (« Chapitre 1 », « Chapitre 2 »…), avec le nom donné par le professeur en sous-titre. On peut les modifier ou les supprimer.
+- **Cours** (dans un chapitre) : fichiers (PDF, Word, PowerPoint, Excel, images, vidéos, audio, ZIP — 100 Mo max, avec une barre de progression) ou liens.
+- **Devoirs** : titre, consignes, date limite, nombre maximum d'indices par exercice, et les exercices avec leur réponse attendue.
+  - Fichiers : le devoir complet (PDF ou photo) et un fichier par exercice (PDF, PNG, JPG, WEBP, GIF — 10 Mo max).
+  - Option **« Refuser les rendus après la date limite »** : après la date, l'élève ne peut plus rendre (cadenas). Sinon, il peut rendre en retard.
+  - Règle fixe : l'IA ne donne **jamais** la réponse.
+- **Rendus** : pour chaque devoir, chaque élève avec son statut (À faire, Manquant, Rendu, Rendu en retard), la date, le score et le fichier rendu.
+- **Élèves** d'une matière : réussite, indices utilisés, statut (À aider, En progrès, Autonome). Le professeur peut retirer un élève.
+- **Tableau de bord** (seulement des chiffres et des graphiques) :
+  - niveaux, classes, matières, élèves, cours, devoirs, devoirs rendus (dont en retard) et non rendus (dont après la date limite) ;
+  - classes par niveau, matières par classe ; élèves par niveau (anneau), par classe et par matière ;
+  - tableau « Vos matières » (10 par page) avec classe, niveau et codes ;
+  - vue d'ensemble par matière et cours par chapitre (anneau) ;
+  - résumé de l'analyse : réussite moyenne, élèves à aider, erreur la plus fréquente, et un lien vers la page d'analyse.
+- **Analyse de la classe** (page à part, et onglet « Analyse IA » de chaque matière) :
+  - élèves actifs, réussite, indices par exercice, élèves à aider ;
+  - **erreurs fréquentes** (ex. « 64 % se trompent de signe ») ;
+  - **conseil de l'IA pour demain** : quoi revoir, un exemple à faire au tableau, qui aider ;
+  - élèves qui ont besoin d'aide et élèves autonomes ;
+  - **résultats par élève** et **résultats par devoir** (rendus, retards, réussite, indices).
+- **Assistant IA** : un chat comme ChatGPT ou Claude. Le professeur choisit la matière, puis demande par exemple « Prépare un cours sur les fractions avec 3 exercices et le corrigé ». La réponse s'affiche en direct et la discussion est gardée dans les **Récents**, rangée par matière.
+  - **Publier en PDF** : la réponse devient un cours PDF propre, rangé dans un chapitre et visible par les élèves.
+  - **Créer un devoir** : l'IA récupère les exercices et les réponses ; le formulaire de devoir s'ouvre déjà rempli, le professeur relit et publie.
 
 ### Espace élève
+- **Même interface** que le professeur : barre latérale (Mes matières, Mes devoirs), langue et notifications en haut.
+- **Mes matières** : les matières rejointes, en cartes. Le bouton **Rejoindre une matière** demande le code d'invitation.
+- **Page d'une matière** : onglet **Cours** (rangés par chapitre) et onglet **Devoirs**, avec un filtre par semaine : Toutes les dates, Semaine passée, Cette semaine, Semaine prochaine.
+- **Mes devoirs** : tous les devoirs, en trois onglets : À faire, Manquants, Rendus.
+- **Faire un devoir** : l'élève lit les consignes et les fichiers, écrit ses réponses et peut **demander un indice** (dans la limite du professeur). Il peut joindre une photo ou un PDF de son travail. Puis **Rendre le devoir** (un seul rendu).
+- **Correction** : chaque réponse est notée **Juste** ou **À revoir**, même écrite autrement (`4` et `x = 4`, `4/5` et `8/10`, `0,5` et `1/2`). L'élève ne voit jamais la réponse attendue.
 
-- **Même interface que le professeur** : barre latérale à gauche (« Mes matières », « Mes devoirs », le nom de l'élève et la déconnexion en bas), langue et notifications en haut ; sur téléphone, la barre latérale s'ouvre avec le bouton menu.
-- **Mes devoirs** : tous les devoirs de toutes les matières, en trois onglets (À faire, Manquants, Rendus), avec le même filtre par semaine.
-- **Mes matières** : seulement les matières rejointes, en cartes (nom, classe · niveau, professeur, nombre de cours et de devoirs, devoirs à faire ou manquants). Le bouton **Rejoindre une matière** ouvre une fenêtre pour entrer le code d'invitation du professeur.
-- **Page d'une matière** : onglet **Cours** (les cours rangés par chapitre, à ouvrir) et onglet **Devoirs** (chaque devoir avec son statut). Filtre par semaine de la date limite : **Toutes les dates**, **Semaine passée**, **Cette semaine**, **Semaine prochaine** (les semaines commencent le lundi).
-- **Statuts d'un devoir** : **À faire** (pas rendu, date limite pas passée), **Manquant** (pas rendu, date limite passée), **Rendu**, **Rendu en retard** (rendu après la date limite).
-- **Faire un devoir** : l'élève lit les consignes et les fichiers du professeur, écrit sa réponse à chaque exercice et peut **demander un indice** à l'IA (jamais la réponse), dans la limite fixée par le professeur. Il peut ajouter une photo ou un PDF de son travail sur papier (obligatoire si le devoir n'a pas d'exercice). Puis **Rendre le devoir** : un seul rendu, les réponses ne changent plus.
-- **Correction** : l'IA corrige chaque réponse (même écrite autrement : `4`, `x = 4`…) et note l'erreur pour les statistiques du professeur. Sans IA, Pensa compare simplement avec la réponse attendue, et les indices sont des conseils simples (relire l'énoncé, chercher la première étape…). L'élève voit « Juste » ou « À revoir », jamais la réponse attendue.
+### Notifications
+- Une **cloche** avec un badge rouge montre les nouveautés des 14 derniers jours :
+  - professeur : un élève a rejoint une matière, un élève a rendu un devoir (à temps ou en retard, avec son score) ;
+  - élève : nouveau cours, nouveau devoir, devoir qui se termine bientôt.
+- Un clic ouvre la page concernée.
+
+### Langues : français, anglais, arabe
+- Le bouton avec un globe, en haut de chaque page, change toute l'application : menus, messages, e-mails, réponses de l'IA.
+- En arabe, l'application passe de droite à gauche, et les cours PDF en arabe aussi.
+- Le choix est gardé dans un cookie (`pensa_lang`). Les textes écrits par les utilisateurs restent dans leur langue.
+
+### Sur téléphone
+- Toutes les pages s'adaptent à l'écran ; la barre latérale s'ouvre avec le bouton menu.
 
 ## L'IA de Pensa
 
@@ -80,11 +96,11 @@ Pensa choisit l'IA tout seul, dans cet ordre :
 | 1 | **Claude** (Anthropic) | payant à l'usage, meilleure qualité | si `ANTHROPIC_API_KEY` est remplie avec une vraie clé (`sk-ant-…`) |
 | 2 | **Gemini** (Google) | **clé gratuite** avec des limites par minute et par jour ; rapide | si `GEMINI_API_KEY` est remplie |
 | 3 | **Ollama** avec `qwen2.5:3b` | **gratuit**, sans clé, sans limite, marche sans internet | sinon (déjà lancé avec Docker) |
-| 4 | Sans IA | gratuit | si aucune des deux n'est disponible : conseils, indices et correction simples |
+| 4 | Sans IA | gratuit | si aucune IA n'est disponible : conseils, indices et correction simples |
 
 - Avec Docker, le service `ollama` démarre avec l'application, et `ollama-pull` télécharge le modèle **la première fois** (environ 2 Go). Pendant ce téléchargement, Pensa utilise les réponses simples sans IA ; l'assistant de cours affiche « Le modèle IA gratuit est en cours de téléchargement ».
 - Il faut environ **4 Go de RAM libre**. Sans carte graphique, un indice prend quelques secondes et une longue réponse de l'assistant peut prendre une minute ou plus.
-- Le petit modèle gratuit est moins précis que Claude. Pensa vérifie donc qu'un indice ne contient pas la réponse attendue (sinon il donne un indice simple), et une réponse identique à la réponse attendue est toujours comptée juste. Les photos et les PDF des exercices ne sont lus que par Claude.
+- Garde-fous : Pensa vérifie qu'un indice ne contient pas la réponse attendue (sinon il donne un indice simple), une réponse égale à la réponse attendue est toujours comptée juste, et les formules LaTeX sont remises en texte simple. Les photos et les PDF des exercices ne sont lus que par Claude.
 - **Gemini** : créez une clé gratuite sur https://aistudio.google.com/apikey, mettez `GEMINI_API_KEY=votre-cle` dans `.env`, puis `docker compose up -d`. Les réponses arrivent en quelques secondes. Si la limite gratuite est atteinte ou si la clé est refusée, Pensa utilise Ollama pour cette réponse. Le modèle se change avec `GEMINI_MODEL` (par défaut `gemini-flash-latest`, qui suit le dernier modèle Flash).
 - Si Claude refuse la clé (clé fausse ou expirée), Pensa passe tout seul à Gemini ou Ollama jusqu'au prochain redémarrage. Une clé d'exemple (pas `sk-ant-…`) est ignorée.
 - Pour voir l'IA utilisée : `http://localhost:3000/api/health` (champ `ia`).
@@ -96,12 +112,13 @@ Pensa choisit l'IA tout seul, dans cet ordre :
 |---|---|
 | Front-end | Next.js 16 (App Router), React 19, TypeScript |
 | Design | Tailwind CSS 4, composants shadcn/ui (Radix), icônes Lucide, graphiques Recharts, police Inter |
-| Back-end | Server Actions + routes API Next.js |
-| Base de données | PostgreSQL 16 + Drizzle ORM (migrations SQL dans `drizzle/`) |
-| Authentification | jose (JWT) + bcryptjs |
-| E-mails | Nodemailer (Mailpit en local) |
-| IA | Ollama (gratuit, local, modèle `qwen2.5:3b` par défaut) ou API Claude (`@anthropic-ai/sdk`) |
-| Lancement | Docker + Docker Compose |
+| Back-end | Server Actions et routes API Next.js |
+| Base de données | PostgreSQL 16 et Drizzle ORM (migrations SQL dans `drizzle/`) |
+| Authentification | jose (JWT) et bcryptjs |
+| E-mails | Nodemailer (Mailpit pour les tests) |
+| IA | API Claude (`@anthropic-ai/sdk`), API Gemini (REST), Ollama (`qwen2.5:3b`, local et gratuit) |
+| PDF | pdfkit (cours PDF, avec l'arabe de droite à gauche) |
+| Lancement | Docker et Docker Compose |
 
 ## Démarrer avec Docker (recommandé)
 
@@ -110,26 +127,26 @@ Il faut seulement **Docker Desktop** (ou Docker + Docker Compose).
 **1. Récupérer le projet**
 
 ```bash
-git clone https://github.com/CompteDeve/pense.git
+git clone https://github.com/CompteDeve/Pense.git
 ```
 
 ```bash
-cd pense
+cd Pense
 ```
 
-**2. (Facultatif) Ajouter une clé Claude et un secret**
+**2. (Facultatif) Choisir l'IA et un secret**
 
-Créez un fichier `.env` à côté de `docker-compose.yml` :
+Créez un fichier `.env` à côté de `docker-compose.yml`. Par exemple, avec une clé Gemini gratuite (voir « L'IA de Pensa ») :
 
 ```bash
-echo "ANTHROPIC_API_KEY=votre-cle" >> .env
+echo "GEMINI_API_KEY=votre-cle" >> .env
 ```
 
 ```bash
 echo "AUTH_SECRET=$(openssl rand -hex 32)" >> .env
 ```
 
-Sans clé Claude, Pensa utilise **Ollama**, une IA gratuite déjà prévue dans Docker (voir « L'IA de Pensa » plus bas).
+Sans aucune clé, Pensa utilise **Ollama**, une IA gratuite déjà prévue dans Docker.
 
 **3. Lancer l'application**
 
@@ -165,6 +182,8 @@ Puis relancez : `docker compose down` puis `docker compose up -d`.
 |---|---|---|
 | Professeur | `prof@pensa.app` | `Pensa2026!` |
 | Élève | `yanis@eleve.pensa.app` (ou `sara@…`, `adam@…`) | `Eleve2026!` |
+
+Le professeur de démo a une classe complète (25 élèves, devoirs rendus, erreurs fréquentes) : c'est le plus simple pour voir le tableau de bord et l'analyse de la classe.
 
 ### Commandes Docker utiles
 
@@ -247,7 +266,7 @@ Voir `.env.example`. Les principales :
 | `DATABASE_URL` | Connexion PostgreSQL |
 | `AUTH_SECRET` | Secret des sessions (32 caractères minimum) — **à changer en production** |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Envoi des e-mails. Sans `SMTP_HOST`, le code s'affiche dans les logs du serveur |
-| `ANTHROPIC_API_KEY` | Clé de l'API Claude (facultatif ; obligatoire pour l'assistant de cours) |
+| `ANTHROPIC_API_KEY` | Clé de l'API Claude (facultatif) |
 | `ANTHROPIC_MODEL` | Modèle Claude utilisé (par défaut `claude-opus-5-5`) |
 | `GEMINI_API_KEY` | Clé Gemini (facultatif ; gratuite sur Google AI Studio) |
 | `GEMINI_MODEL` | Modèle Gemini (par défaut `gemini-flash-latest`) |
@@ -263,33 +282,32 @@ Voir `.env.example`. Les principales :
 src/
 ├── app/
 │   ├── page.tsx                  → page d'accueil
-│   ├── (auth)/                   → connexion, inscription, mot de passe oublié, vérification du code, nouveau mot de passe
-│   ├── prof/                     → espace professeur (tableau de bord, niveaux et classes, matières, page d'une matière, assistant de cours)
-│   ├── eleve/                    → espace élève (mes matières, page d'une matière, faire et rendre un devoir)
-│   └── api/                      → dépôt et téléchargement de fichiers, chat de l'assistant, état du serveur
+│   ├── (auth)/                   → inscription, connexion, mot de passe oublié (e-mail, code, nouveau mot de passe)
+│   ├── prof/                     → espace professeur : tableau de bord, niveaux et classes, matières,
+│   │                               page d'une matière, analyse de la classe, assistant IA
+│   ├── eleve/                    → espace élève : mes matières, page d'une matière, mes devoirs, faire un devoir
+│   └── api/                      → dépôt et lecture des fichiers, chat de l'assistant, état du serveur (/api/health)
 ├── components/
 │   ├── ui/                       → composants shadcn/ui
-│   ├── layout/                   → barre latérale (professeur et élève), langue, notifications
-│   ├── prof/                     → composants de l'espace professeur
+│   ├── layout/                   → barre latérale, langue, notifications
+│   ├── prof/                     → composants de l'espace professeur (graphiques, formulaires, analyse, assistant)
 │   └── brand/                    → logo
 └── lib/
     ├── db/schema.ts              → tables de la base de données
-    ├── actions/                  → actions serveur (comptes, matières, cours, devoirs, IA)
+    ├── actions/                  → actions serveur (comptes, niveaux, matières, cours, devoirs, rendus, IA)
     ├── auth/                     → sessions et mots de passe
-    ├── i18n/                     → langues (fr, en, ar) : dictionnaires dans i18n/messages/, le texte français sert de clé
-    ├── notifications.ts          → notifications de la cloche
-    ├── stats.ts                  → calculs du tableau de bord
-    ├── llm.ts                    → choix de l'IA (Claude ou Ollama) et appels à Ollama
-    ├── ai.ts                     → conseil de l'IA
-    ├── tutor.ts                  → indices et correction des devoirs (IA, ou sans IA)
+    ├── i18n/                     → langues (fr, en, ar) : le texte français sert de clé
+    ├── llm.ts                    → choix de l'IA (Claude, Gemini, Ollama) et secours automatique
+    ├── gemini.ts                 → appels à l'API Gemini
+    ├── ai.ts                     → conseil de l'IA pour le prochain cours
+    ├── tutor.ts                  → indices et correction des devoirs
+    ├── assistant.ts              → assistant IA (chat en direct, création de devoir)
+    ├── stats.ts                  → chiffres du tableau de bord et de l'analyse
     ├── student.ts                → données de l'espace élève
-    ├── assistant.ts              → assistant de cours (chat en direct, création de devoir)
+    ├── notifications.ts          → notifications de la cloche
+    ├── plain-math.ts             → formules LaTeX remises en texte simple
     └── pdf.ts                    → création des cours PDF
-assets/fonts/                     → police DejaVu (accents et symboles de maths dans les PDF)
+assets/fonts/                     → police DejaVu (accents, arabe et symboles de maths dans les PDF)
 scripts/                          → migrations et données de démo
 drizzle/                          → migrations SQL
 ```
-
-## Prochaine étape
-
-Une page « Mes progrès » pour l'élève (réussite par chapitre, erreurs fréquentes), et un commentaire du professeur sur chaque rendu.
