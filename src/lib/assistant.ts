@@ -3,7 +3,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AI_LANGUAGE } from "@/lib/ai";
-import { aiProvider, OllamaError, ollamaJson, ollamaStream, switchToLocalAi } from "@/lib/llm";
+import { aiProvider, chatJson, chatStream, OllamaError, switchToLocalAi } from "@/lib/llm";
+import { GeminiError } from "@/lib/gemini";
 import type { Locale } from "@/lib/i18n/config";
 import { msg, type TFunction } from "@/lib/i18n/translate-core";
 
@@ -51,7 +52,7 @@ function client() {
 
 /** Flux de texte de la réponse de l'IA (morceau par morceau). */
 export async function* streamAssistantReply(system: string, history: ChatTurn[], t: TFunction): AsyncGenerator<string> {
-  if (aiProvider() !== "ollama") {
+  if (aiProvider() === "claude") {
     let started = false;
     try {
       for await (const chunk of streamClaude(system, history, t)) {
@@ -64,7 +65,7 @@ export async function* streamAssistantReply(system: string, history: ChatTurn[],
       if (started || !switchToLocalAi(e)) throw e;
     }
   }
-  yield* ollamaStream({ system, messages: history, maxTokens: 4096, temperature: 0.6 });
+  yield* chatStream({ system, messages: history, maxTokens: 4096, temperature: 0.6 });
 }
 
 async function* streamClaude(system: string, history: ChatTurn[], t: TFunction): AsyncGenerator<string> {
@@ -94,6 +95,14 @@ async function* streamClaude(system: string, history: ChatTurn[], t: TFunction):
 
 /** Message d'erreur simple pour le professeur, dans sa langue. */
 export function friendlyError(error: unknown, t: TFunction): string {
+  if (error instanceof GeminiError) {
+    if (error.kind === "auth") return t("La clé GEMINI_API_KEY n'est pas valide. Vérifiez le fichier .env.");
+    if (error.kind === "quota") return t("La limite gratuite de Gemini est atteinte. Réessayez dans une minute.");
+    if (error.kind === "model") return t("Le modèle Gemini choisi (GEMINI_MODEL) n'existe pas. Vérifiez le fichier .env.");
+    if (error.kind === "timeout") return t("L'IA a mis trop de temps à répondre. Réessayez avec une demande plus courte.");
+    if (error.kind === "unreachable") return t("Impossible de joindre l'IA. Vérifiez la connexion internet du serveur.");
+    return t("L'IA a rencontré un problème. Réessayez dans un instant.");
+  }
   if (error instanceof OllamaError) {
     if (error.kind === "model") return t("Le modèle IA gratuit est en cours de téléchargement (la première fois seulement). Réessayez dans quelques minutes.");
     if (error.kind === "unreachable") return t("Impossible de joindre l'IA locale (Ollama). Vérifiez qu'elle est bien lancée.");
@@ -141,8 +150,9 @@ const EXTRACT_SYSTEM =
 
 /** Transforme un texte (cours, fiche d'exercices) en devoir Pensa prêt à relire. */
 export async function extractAssignment(text: string): Promise<AssignmentDraft | null> {
-  if (aiProvider() === "ollama") {
-    const out = await ollamaJson(assignmentDraftSchemaLocal, { system: EXTRACT_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 3000, timeoutMs: 300_000 });
+  const provider = aiProvider();
+  if (provider === "gemini" || provider === "ollama") {
+    const out = await chatJson(assignmentDraftSchemaLocal, { system: EXTRACT_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 3000, timeoutMs: 300_000 });
     return out ? { ...out, exercises: out.exercises.filter((e) => e.statement.trim()).slice(0, 30) } : null;
   }
   let response;

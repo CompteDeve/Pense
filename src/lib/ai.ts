@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { SubjectInsights } from "@/lib/stats";
-import { aiProvider, ollamaChat, switchToLocalAi } from "@/lib/llm";
+import { aiProvider, chatText, switchToLocalAi } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import type { TFunction } from "@/lib/i18n/translate-core";
 
@@ -61,13 +61,13 @@ export async function generateTeachingAdvice(input: AdviceInput): Promise<Advice
     `Élèves qui ont besoin d'aide : ${insights.needHelp.map((s) => `${s.username} (${s.reason})`).join(" ; ") || "aucun"}`,
   ].join("\n");
 
-  // IA gratuite et locale (Ollama)
-  if (provider === "ollama") {
+  // IA gratuite : Gemini ou Ollama
+  if (provider !== "claude") {
     try {
-      const text = await ollamaChat({ system: system(input.locale), messages: [{ role: "user", content: data }], maxTokens: 400, timeoutMs: 90_000 });
+      const text = await chatText({ system: system(input.locale), messages: [{ role: "user", content: data }], maxTokens: 400, timeoutMs: 90_000 });
       return text ? { content: cleanLocal(text), source: "ia" } : { content: ruleBasedAdvice(input), source: "regles" };
     } catch (e) {
-      console.error("[pensa] conseil IA (Ollama) indisponible", e instanceof Error ? e.message : e);
+      console.error("[pensa] conseil IA (gratuite) indisponible", e instanceof Error ? e.message : e);
       return { content: ruleBasedAdvice(input), source: "regles" };
     }
   }

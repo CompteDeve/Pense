@@ -1,13 +1,16 @@
 import "server-only";
 import { z } from "zod";
+import { GEMINI_MODEL, GeminiError, geminiChat, geminiConfigured, geminiStream, toGeminiSchema } from "@/lib/gemini";
 
 /**
  * Quelle IA utiliser :
  * - Claude (Anthropic) si ANTHROPIC_API_KEY est configurée : la meilleure qualité, payante à l'usage ;
+ * - sinon Gemini (Google) si GEMINI_API_KEY est configurée : rapide, clé gratuite avec des limites ;
  * - sinon Ollama (modèle local gratuit, sans clé ni limite) si OLLAMA_URL est configurée ;
  * - sinon aucune : Pensa utilise ses réponses simples sans IA.
+ * Si Gemini ne répond pas (clé refusée, limite atteinte…), Pensa essaie Ollama.
  */
-export type AiProvider = "claude" | "ollama";
+export type AiProvider = "claude" | "gemini" | "ollama";
 
 /** Clé Claude présente et bien écrite (« sk-ant-… ») ? Une clé d'exemple ou mal copiée est ignorée. */
 function claudeKeyLooksValid() {
@@ -15,27 +18,55 @@ function claudeKeyLooksValid() {
   return /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(key);
 }
 
-/** Vrai quand Claude a refusé la clé : on passe alors à l'IA gratuite jusqu'au redémarrage. */
+/** Vrai quand une clé a été refusée : on passe à l'IA suivante jusqu'au redémarrage. */
 let claudeKeyRejected = false;
+let geminiKeyRejected = false;
 
 export function aiProvider(): AiProvider | null {
   const claudeOk = claudeKeyLooksValid();
+  const geminiOk = geminiConfigured();
   if (claudeOk && !claudeKeyRejected) return "claude";
+  if (geminiOk && !geminiKeyRejected) return "gemini";
   if (process.env.OLLAMA_URL) return "ollama";
-  // Clé refusée et pas d'IA gratuite : on garde Claude pour afficher le message « clé pas valide »
+  // Clé refusée et pas d'autre IA : on la garde pour afficher le message « clé pas valide »
+  if (geminiOk) return "gemini";
   return claudeOk ? "claude" : null;
 }
 
 /**
- * Après une erreur de Claude : si la clé est refusée (401), on passe à l'IA gratuite (Ollama).
- * Renvoie vrai si l'appel peut être refait avec Ollama.
+ * Après une erreur de Claude : si la clé est refusée (401), on passe à l'IA suivante (Gemini ou Ollama).
+ * Renvoie vrai si l'appel peut être refait avec une autre IA.
  */
 export function switchToLocalAi(error: unknown): boolean {
   const status = (error as { status?: unknown } | null)?.status;
   if (status !== 401) return false;
-  if (!claudeKeyRejected) console.error("[pensa] clé ANTHROPIC_API_KEY refusée : Pensa utilise l'IA gratuite (Ollama) si elle est configurée");
+  if (!claudeKeyRejected) console.error("[pensa] clé ANTHROPIC_API_KEY refusée : Pensa utilise Gemini ou Ollama s'ils sont configurés");
   claudeKeyRejected = true;
-  return aiProvider() === "ollama";
+  const next = aiProvider();
+  return next !== null && next !== "claude";
+}
+
+/** Gemini a échoué : peut-on essayer Ollama ? (une clé refusée n'est plus utilisée) */
+function geminiCanFallBack(error: unknown) {
+  if (!(error instanceof GeminiError)) return false;
+  if (error.kind === "auth" && !geminiKeyRejected) {
+    geminiKeyRejected = true;
+    console.error("[pensa] clé GEMINI_API_KEY refusée : Pensa utilise Ollama s'il est configuré");
+  } else {
+    console.error("[pensa]", error.message);
+  }
+  return !!process.env.OLLAMA_URL;
+}
+
+async function withFallback<T>(gemini: () => Promise<T>, ollama: () => Promise<T>): Promise<T> {
+  if (aiProvider() === "gemini") {
+    try {
+      return await gemini();
+    } catch (e) {
+      if (!geminiCanFallBack(e)) throw e;
+    }
+  }
+  return ollama();
 }
 
 export const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:3b";
@@ -44,6 +75,7 @@ export const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:3b";
 export function aiLabel() {
   const p = aiProvider();
   if (p === "claude") return `claude (${process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5"})`;
+  if (p === "gemini") return `gemini (${GEMINI_MODEL})`;
   if (p === "ollama") return `ollama (${OLLAMA_MODEL})`;
   return "aucune";
 }
@@ -147,4 +179,47 @@ export async function ollamaJson<T extends z.ZodType>(schema: T, args: Omit<Chat
   } catch {
     return null;
   }
+}
+
+/* ------------- IA gratuite : Gemini si configurée, sinon (ou en secours) Ollama ------------- */
+
+/** Réponse complète (texte). */
+export function chatText(args: Omit<ChatArgs, "format">): Promise<string> {
+  return withFallback(
+    () => geminiChat(args),
+    () => ollamaChat(args),
+  );
+}
+
+/** Réponse JSON vérifiée avec le schéma. Null si la réponse ne correspond pas. */
+export function chatJson<T extends z.ZodType>(schema: T, args: Omit<ChatArgs, "format">): Promise<z.infer<T> | null> {
+  return withFallback(
+    async () => {
+      const text = await geminiChat({ temperature: 0, ...args, schema: toGeminiSchema(z.toJSONSchema(schema)) });
+      try {
+        const parsed = schema.safeParse(JSON.parse(text));
+        return parsed.success ? parsed.data : null;
+      } catch {
+        return null;
+      }
+    },
+    () => ollamaJson(schema, args),
+  );
+}
+
+/** Réponse morceau par morceau. Si Gemini échoue avant le premier mot, Ollama prend le relais. */
+export async function* chatStream(args: Omit<ChatArgs, "format">): AsyncGenerator<string> {
+  if (aiProvider() === "gemini") {
+    let started = false;
+    try {
+      for await (const chunk of geminiStream(args)) {
+        started = true;
+        yield chunk;
+      }
+      return;
+    } catch (e) {
+      if (started || !geminiCanFallBack(e)) throw e;
+    }
+  }
+  yield* ollamaStream(args);
 }

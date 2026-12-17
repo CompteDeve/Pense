@@ -5,7 +5,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AI_LANGUAGE } from "@/lib/ai";
 import { absolutePath } from "@/lib/storage";
-import { aiProvider, switchToLocalAi, ollamaChat, ollamaJson } from "@/lib/llm";
+import { aiProvider, switchToLocalAi, chatText, chatJson } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import { msg, type TFunction } from "@/lib/i18n/translate-core";
 
@@ -83,11 +83,11 @@ La réponse attendue est donnée pour que tu guides bien l'élève : ne la recop
     .filter(Boolean)
     .join("\n\n");
 
-  // IA gratuite et locale (Ollama) : texte seulement
-  if (provider === "ollama") {
+  // IA gratuite (Gemini ou Ollama) : texte seulement
+  if (provider !== "claude") {
     if (!input.exercise.statement.trim()) return fallback();
     try {
-      const hint = await ollamaChat({
+      const hint = await chatText({
         system: `${system}\nRéponds seulement avec l'indice, sans introduction.`,
         messages: [{ role: "user", content: `Exercice :\n${input.exercise.statement}\n\n${details}` }],
         maxTokens: 160,
@@ -97,7 +97,7 @@ La réponse attendue est donnée pour que tu guides bien l'élève : ne la recop
       // Un petit modèle peut se tromper : si l'indice contient la réponse, on donne l'indice simple
       return hint && !revealsAnswer(hint, input.exercise.expectedAnswer) ? hint : fallback();
     } catch (e) {
-      console.error("[pensa] indice IA (Ollama) indisponible", e instanceof Error ? e.message : e);
+      console.error("[pensa] indice IA (gratuite) indisponible", e instanceof Error ? e.message : e);
       return fallback();
     }
   }
@@ -184,12 +184,12 @@ const gradeSchemaLocal = z.object({
 const GRADE_SYSTEM =
   "Tu corriges les réponses d'un élève sur la plateforme Pensa. Une réponse est juste si elle donne le même résultat que la réponse attendue, même écrite autrement (4, x = 4, x=4,0). Une réponse vide est fausse. Pour une réponse fausse, nomme l'erreur la plus probable en quelques mots ; utilise les mêmes mots pour la même erreur.";
 
-/** Corrige les réponses d'un devoir rendu : avec Claude ou Ollama si configurés, sinon comparaison simple. */
+/** Corrige les réponses d'un devoir rendu : avec Claude, Gemini ou Ollama si configurés, sinon comparaison simple. */
 export async function gradeAnswers(exercises: TutorExercise[], answers: string[]): Promise<GradeResult[]> {
   if (!exercises.length) return [];
   const provider = aiProvider();
   if (!provider) return simpleGrade(exercises, answers);
-  if (provider === "ollama") return gradeWithOllama(exercises, answers);
+  if (provider !== "claude") return gradeWithFreeAi(exercises, answers);
 
   const content: Block[] = [];
   for (const [i, e] of exercises.entries()) {
@@ -224,8 +224,8 @@ export async function gradeAnswers(exercises: TutorExercise[], answers: string[]
   }
 }
 
-/** Correction avec Ollama (gratuit, local). Une réponse identique à la réponse attendue est toujours juste. */
-async function gradeWithOllama(exercises: TutorExercise[], answers: string[]): Promise<GradeResult[]> {
+/** Correction avec l'IA gratuite (Gemini ou Ollama). Une réponse identique à la réponse attendue est toujours juste. */
+async function gradeWithFreeAi(exercises: TutorExercise[], answers: string[]): Promise<GradeResult[]> {
   const simple = simpleGrade(exercises, answers);
   // Rien à demander à l'IA si tout est déjà juste par comparaison simple
   if (simple.every((r) => r.correct)) return simple;
@@ -236,7 +236,7 @@ async function gradeWithOllama(exercises: TutorExercise[], answers: string[]): P
     )
     .join("\n\n");
   try {
-    const out = await ollamaJson(gradeSchemaLocal, { system: GRADE_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 200 + exercises.length * 80, timeoutMs: 120_000 });
+    const out = await chatJson(gradeSchemaLocal, { system: GRADE_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 200 + exercises.length * 80, timeoutMs: 120_000 });
     if (!out) return simple;
     return exercises.map((_, i) => {
       if (simple[i].correct && exercises[i].expectedAnswer?.trim()) return simple[i];
@@ -245,7 +245,7 @@ async function gradeWithOllama(exercises: TutorExercise[], answers: string[]): P
       return r ? { correct: r.correct, errorTag: r.correct ? null : readableTag(r.errorTag) } : simple[i];
     });
   } catch (e) {
-    console.error("[pensa] correction IA (Ollama) indisponible", e instanceof Error ? e.message : e);
+    console.error("[pensa] correction IA (gratuite) indisponible", e instanceof Error ? e.message : e);
     return simple;
   }
 }
