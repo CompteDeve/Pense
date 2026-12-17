@@ -8,6 +8,7 @@ import { assistantEnabled, friendlyError, NO_KEY_MESSAGE, streamAssistantReply, 
 import { getDraftMessages, getOwnedDraft, NEW_DRAFT_TITLE } from "@/lib/drafts";
 import { getI18n } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate-core";
+import { LANGUAGE_REMINDER } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -31,7 +32,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const previous = await getDraftMessages(draft.id);
   const history: ChatTurn[] = [
     ...previous.slice(-60).map((m) => ({ role: m.role, content: m.content })),
-    { role: "user", content: parsed.data.message },
+    // Rappel de la langue de l'application (gardé hors de l'historique enregistré)
+    { role: "user", content: parsed.data.message + LANGUAGE_REMINDER[locale] },
   ];
   // L'API demande que la conversation commence par un message du professeur
   while (history.length && history[0].role !== "user") history.shift();

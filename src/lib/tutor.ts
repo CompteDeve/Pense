@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { AI_LANGUAGE } from "@/lib/ai";
+import { AI_LANGUAGE, LANGUAGE_REMINDER } from "@/lib/ai";
 import { absolutePath } from "@/lib/storage";
 import { aiProvider, switchToLocalAi, chatText, chatJson } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
@@ -89,7 +89,7 @@ La réponse attendue est donnée pour que tu guides bien l'élève : ne la recop
     try {
       const hint = await chatText({
         system: `${system}\nRéponds seulement avec l'indice, sans introduction.`,
-        messages: [{ role: "user", content: `Exercice :\n${input.exercise.statement}\n\n${details}` }],
+        messages: [{ role: "user", content: `Exercice :\n${input.exercise.statement}\n\n${details}${LANGUAGE_REMINDER[input.locale]}` }],
         maxTokens: 160,
         temperature: 0.3,
         timeoutMs: 60_000,
@@ -160,8 +160,10 @@ function numberValue(s: string): number | null {
 function sameAnswer(answer: string, expected: string) {
   if (normalize(answer) === normalize(expected)) return true;
   const a = numberValue(answer);
-  const b = numberValue(expected);
-  return a !== null && b !== null && Math.abs(a - b) < 1e-9;
+  if (a === null) return false;
+  // « 8/12 = 2/3 » : chaque nombre écrit dans la réponse attendue est accepté
+  const values = [expected, ...expected.split("=")].map(numberValue).filter((v): v is number => v !== null);
+  return values.some((b) => Math.abs(a - b) < 1e-9);
 }
 
 function simpleGrade(exercises: TutorExercise[], answers: string[]): GradeResult[] {

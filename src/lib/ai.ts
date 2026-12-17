@@ -16,6 +16,9 @@ export type AdviceInput = {
 /** Langue de la réponse de l'IA, selon la langue choisie dans l'application. */
 export const AI_LANGUAGE: Record<Locale, string> = { fr: "français", en: "anglais (English)", ar: "arabe (العربية)" };
 
+/** Rappel de la langue, écrit dans cette langue : les petits modèles suivent mieux la consigne. */
+export const LANGUAGE_REMINDER: Record<Locale, string> = { fr: "", en: "\n\nWrite your answer in English.", ar: "\n\nاكتب إجابتك باللغة العربية." };
+
 export type AdviceResult = { content: string; source: "ia" | "regles" };
 
 const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5";
@@ -27,6 +30,15 @@ Réponds en ${AI_LANGUAGE[locale]} simple, en 90 mots maximum, avec exactement c
 2. Un exemple concret à faire au tableau.
 3. Une phrase sur les élèves à aider en petit groupe (cite leurs noms s'ils sont donnés).
 Pas de titre, pas de gras, pas d'introduction.`;
+
+/** Pour une application en anglais ou en arabe : la consigne en anglais (les petits modèles la suivent mieux). */
+const systemEnglish = (locale: Locale) => `You are the teaching assistant of Pensa. You help a teacher prepare the next lesson.
+You get the common mistakes of the class and the students who struggle.
+Answer in simple ${locale === "ar" ? "Arabic" : "English"}, 90 words maximum, with exactly this format:
+1. One sentence saying what to review tomorrow first (and for how long, for example 10 minutes).
+2. A concrete example to do on the board.
+3. One sentence about the students to help in a small group (name them if given).
+No title, no bold, no introduction.`;
 
 /** Conseil de secours, sans IA, si aucune clé API n'est configurée. */
 function ruleBasedAdvice({ subjectName, insights, t }: AdviceInput): string {
@@ -54,6 +66,21 @@ export async function generateTeachingAdvice(input: AdviceInput): Promise<Advice
   if (!provider) return { content: ruleBasedAdvice(input), source: "regles" };
 
   const { insights } = input;
+  if (input.locale !== "fr" && provider !== "claude") {
+    const dataEn = [
+      `Subject: ${input.subjectName} (${input.level})`,
+      `Active students: ${insights.activeStudents}`,
+      `Common mistakes: ${insights.errors.map((e) => `${e.tag} (${e.percent} % of students)`).join("; ") || "none"}`,
+      `Students who need help: ${insights.needHelp.map((s) => s.username).join(", ") || "none"}`,
+    ].join("\n");
+    try {
+      const text = await chatText({ system: systemEnglish(input.locale), messages: [{ role: "user", content: dataEn + LANGUAGE_REMINDER[input.locale] }], maxTokens: 400, timeoutMs: 90_000 });
+      return text ? { content: cleanLocal(text), source: "ia" } : { content: ruleBasedAdvice(input), source: "regles" };
+    } catch (e) {
+      console.error("[pensa] conseil IA (gratuite) indisponible", e instanceof Error ? e.message : e);
+      return { content: ruleBasedAdvice(input), source: "regles" };
+    }
+  }
   const data = [
     `Matière : ${input.subjectName} (${input.level})`,
     `Élèves actifs : ${insights.activeStudents}`,
@@ -64,7 +91,7 @@ export async function generateTeachingAdvice(input: AdviceInput): Promise<Advice
   // IA gratuite : Gemini ou Ollama
   if (provider !== "claude") {
     try {
-      const text = await chatText({ system: system(input.locale), messages: [{ role: "user", content: data }], maxTokens: 400, timeoutMs: 90_000 });
+      const text = await chatText({ system: system(input.locale), messages: [{ role: "user", content: data + LANGUAGE_REMINDER[input.locale] }], maxTokens: 400, timeoutMs: 90_000 });
       return text ? { content: cleanLocal(text), source: "ia" } : { content: ruleBasedAdvice(input), source: "regles" };
     } catch (e) {
       console.error("[pensa] conseil IA (gratuite) indisponible", e instanceof Error ? e.message : e);
@@ -104,6 +131,7 @@ function cleanLocal(text: string) {
   return text
     .replace(/^\s*\d+[.)]\s*/gm, "")
     .replace(/^\s*(?:une\s+)?phrase\s+(?:sur|qui)[^:\n]{0,60}:\s*/gim, "")
+    .replace(/^\s*(?:one\s+)?sentence\s+(?:about|saying)[^:\n]{0,60}:\s*/gim, "")
     .replace(/\*\*/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
