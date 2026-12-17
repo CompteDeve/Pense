@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, notExists } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/session";
@@ -23,11 +23,20 @@ import { translateClassText } from "@/lib/levels";
 export async function createDraftAction(formData: FormData) {
   const teacher = await requireTeacher();
   const subject = await getOwnedSubject(String(formData.get("subjectId") ?? ""), teacher.id);
+  const prompt = String(formData.get("prompt") ?? "").trim().slice(0, 4000);
+  // On efface les discussions restées vides (ouvertes mais jamais commencées)
+  await db
+    .delete(schema.courseDrafts)
+    .where(
+      and(
+        eq(schema.courseDrafts.teacherId, teacher.id),
+        notExists(db.select({ one: schema.draftMessages.id }).from(schema.draftMessages).where(eq(schema.draftMessages.draftId, schema.courseDrafts.id))),
+      ),
+    );
   const [draft] = await db
     .insert(schema.courseDrafts)
     .values({ teacherId: teacher.id, subjectId: subject?.id ?? null, title: NEW_DRAFT_TITLE })
     .returning({ id: schema.courseDrafts.id });
-  const prompt = String(formData.get("prompt") ?? "").trim().slice(0, 4000);
   redirect(`/prof/assistant/${draft.id}${prompt ? `?q=${encodeURIComponent(prompt)}` : ""}`);
 }
 

@@ -3,7 +3,7 @@
 import { msg } from "@/lib/i18n/translate-core";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOutIcon, MenuIcon, ChevronsUpDownIcon, SquarePenIcon } from "lucide-react";
+import { LogOutIcon, MenuIcon, ChevronsUpDownIcon } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,8 @@ import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import type { AppNotification } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
-import { draftTitle } from "@/lib/draft-title";
 
 type NavUser = { username: string; email: string };
-
-/** Une discussion avec l'assistant de cours (liste « Récents » de la barre latérale). */
-export type RecentChat = { id: string; title: string; subjectColor: string | null };
 
 export type Area = "prof" | "eleve";
 
@@ -31,6 +27,7 @@ const NAV: Record<Area, { href: string; label: string; exact: boolean; also?: st
     { href: "/prof/niveaux", label: msg("Niveaux et classes"), exact: true },
     { href: "/prof/matieres", label: msg("Mes matières"), exact: true },
     { href: "/prof/analyse", label: msg("Analyse de la classe"), exact: false },
+    { href: "/prof/assistant", label: msg("Assistant de cours"), exact: false },
   ],
   eleve: [
     { href: "/eleve", label: msg("Mes matières"), exact: true, also: ["/eleve/matieres"] },
@@ -43,70 +40,7 @@ const HOME: Record<Area, { href: string; label: string; role: string }> = {
   eleve: { href: "/eleve", label: msg("Mes matières"), role: msg("Élève") },
 };
 
-type ShellProps = { user: NavUser; area: Area; chats?: RecentChat[] };
-
-/** Comme Claude : un bouton « Nouveau chat » en haut de la barre latérale… */
-function NewChatButton({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-  const t = useT();
-  return (
-      <div className="px-3 pb-3">
-        <Link
-          href="/prof/assistant"
-          onClick={onNavigate}
-          data-testid="new-chat"
-          aria-current={pathname === "/prof/assistant" ? "page" : undefined}
-          className={cn(
-            "flex h-10 items-center gap-2.5 rounded-lg border px-3 text-sm font-semibold transition-colors",
-            pathname === "/prof/assistant" ? "border-navy bg-navy text-white" : "border-border text-navy hover:border-navy/30 hover:bg-muted",
-          )}
-        >
-          <SquarePenIcon className="size-4" aria-hidden />
-          {t("Nouveau chat")}
-        </Link>
-      </div>
-  );
-}
-
-/** …et la liste des discussions récentes avec l'assistant de cours. */
-function RecentChats({ chats, onNavigate }: { chats: RecentChat[]; onNavigate?: () => void }) {
-  const pathname = usePathname();
-  const t = useT();
-  return (
-      <nav className="mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-3" aria-label={t("Récents")} data-testid="recent-chats">
-        <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{t("Récents")}</p>
-        {chats.length === 0 ? (
-          <p className="px-3 text-xs leading-relaxed text-muted-foreground">{t("Vos discussions avec l'IA apparaîtront ici.")}</p>
-        ) : (
-          <ul className="grid grid-cols-1 gap-0.5">
-            {chats.map((c) => {
-              const active = pathname === `/prof/assistant/${c.id}`;
-              const title = draftTitle(c.title, t);
-              return (
-                <li key={c.id}>
-                  <Link
-                    href={`/prof/assistant/${c.id}`}
-                    onClick={onNavigate}
-                    title={title}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
-                      active ? "bg-secondary font-medium text-navy" : "text-foreground/80 hover:bg-muted hover:text-navy",
-                    )}
-                  >
-                    <span className="size-1.5 shrink-0 rounded-full" style={{ background: c.subjectColor ?? "#CBD5E1" }} aria-hidden />
-                    <span className="truncate">{title}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </nav>
-  );
-}
-
-function SidebarBody({ user, area, chats, onNavigate }: ShellProps & { onNavigate?: () => void }) {
+function SidebarBody({ user, area, onNavigate }: { user: NavUser; area: Area; onNavigate?: () => void }) {
   const pathname = usePathname();
   const t = useT();
   const isActive = ({ href, exact, also }: (typeof NAV)[Area][number]) =>
@@ -115,12 +49,11 @@ function SidebarBody({ user, area, chats, onNavigate }: ShellProps & { onNavigat
 
   return (
     <div className="flex h-full flex-col bg-white">
-      <div className="flex h-16 shrink-0 items-center px-5">
+      <div className="flex h-16 items-center px-5">
         <Link href={home.href} onClick={onNavigate} aria-label={t(home.label)}>
           <Logo />
         </Link>
       </div>
-      {area === "prof" && <NewChatButton onNavigate={onNavigate} />}
       <nav className="grid grid-cols-1 gap-0.5 px-3 pt-2" aria-label={t("Navigation principale")}>
         {NAV[area].map((item) => (
           <Link
@@ -140,7 +73,7 @@ function SidebarBody({ user, area, chats, onNavigate }: ShellProps & { onNavigat
         ))}
       </nav>
 
-      {area === "prof" ? <RecentChats chats={chats ?? []} onNavigate={onNavigate} /> : <div className="flex-1" />}
+      <div className="flex-1" />
 
       <div className="border-t border-border p-3">
         <DropdownMenu>
@@ -170,7 +103,7 @@ function SidebarBody({ user, area, chats, onNavigate }: ShellProps & { onNavigat
   );
 }
 
-export function AppSidebar(props: ShellProps) {
+export function AppSidebar(props: { user: NavUser; area: Area }) {
   return (
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-border lg:block">
       <SidebarBody {...props} />
@@ -188,7 +121,7 @@ export function AppTopBar({ notifications }: { notifications: AppNotification[] 
   );
 }
 
-export function AppMobileBar({ notifications, ...props }: ShellProps & { notifications: AppNotification[] }) {
+export function AppMobileBar({ notifications, ...props }: { user: NavUser; area: Area; notifications: AppNotification[] }) {
   const t = useT();
   const home = HOME[props.area];
   return (
