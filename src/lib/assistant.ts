@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AI_LANGUAGE } from "@/lib/ai";
-import { aiProvider, OllamaError, ollamaJson, ollamaStream } from "@/lib/llm";
+import { aiProvider, OllamaError, ollamaJson, ollamaStream, switchToLocalAi } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import { msg, type TFunction } from "@/lib/i18n/translate-core";
 
@@ -51,10 +51,23 @@ function client() {
 
 /** Flux de texte de la réponse de l'IA (morceau par morceau). */
 export async function* streamAssistantReply(system: string, history: ChatTurn[], t: TFunction): AsyncGenerator<string> {
-  if (aiProvider() === "ollama") {
-    yield* ollamaStream({ system, messages: history, maxTokens: 4096, temperature: 0.6 });
-    return;
+  if (aiProvider() !== "ollama") {
+    let started = false;
+    try {
+      for await (const chunk of streamClaude(system, history, t)) {
+        started = true;
+        yield chunk;
+      }
+      return;
+    } catch (e) {
+      // Clé Claude refusée avant le premier mot : on répond avec l'IA gratuite
+      if (started || !switchToLocalAi(e)) throw e;
+    }
   }
+  yield* ollamaStream({ system, messages: history, maxTokens: 4096, temperature: 0.6 });
+}
+
+async function* streamClaude(system: string, history: ChatTurn[], t: TFunction): AsyncGenerator<string> {
   const stream = client().beta.messages.stream({
     model: MODEL,
     max_tokens: 64000,
@@ -132,15 +145,21 @@ export async function extractAssignment(text: string): Promise<AssignmentDraft |
     const out = await ollamaJson(assignmentDraftSchemaLocal, { system: EXTRACT_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 3000, timeoutMs: 300_000 });
     return out ? { ...out, exercises: out.exercises.filter((e) => e.statement.trim()).slice(0, 30) } : null;
   }
-  const response = await client().beta.messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: BETAS,
-    fallbacks: "default",
-    output_config: { effort: "low", format: betaZodOutputFormat(assignmentDraftSchema) },
-    system: EXTRACT_SYSTEM,
-    messages: [{ role: "user", content: text }],
-  });
+  let response;
+  try {
+    response = await client().beta.messages.parse({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: BETAS,
+      fallbacks: "default",
+      output_config: { effort: "low", format: betaZodOutputFormat(assignmentDraftSchema) },
+      system: EXTRACT_SYSTEM,
+      messages: [{ role: "user", content: text }],
+    });
+  } catch (e) {
+    if (switchToLocalAi(e)) return extractAssignment(text);
+    throw e;
+  }
   if (response.stop_reason === "refusal" || !response.parsed_output) return null;
   const out = response.parsed_output;
   return { ...out, exercises: out.exercises.slice(0, 30) };

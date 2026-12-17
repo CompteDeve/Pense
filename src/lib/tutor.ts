@@ -5,7 +5,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { AI_LANGUAGE } from "@/lib/ai";
 import { absolutePath } from "@/lib/storage";
-import { aiProvider, ollamaChat, ollamaJson } from "@/lib/llm";
+import { aiProvider, switchToLocalAi, ollamaChat, ollamaJson } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import { msg, type TFunction } from "@/lib/i18n/translate-core";
 
@@ -127,6 +127,7 @@ La réponse attendue est donnée pour que tu guides bien l'élève : ne la recop
       .trim();
     return text || fallback();
   } catch (e) {
+    if (switchToLocalAi(e)) return generateHint(input);
     console.error("[pensa] indice IA indisponible", e instanceof Error ? e.message : e);
     return fallback();
   }
@@ -217,6 +218,7 @@ export async function gradeAnswers(exercises: TutorExercise[], answers: string[]
       return r ? { correct: r.correct, errorTag: r.correct ? null : r.errorTag.trim().slice(0, 120) || null } : simple[i];
     });
   } catch (e) {
+    if (switchToLocalAi(e)) return gradeAnswers(exercises, answers);
     console.error("[pensa] correction IA indisponible", e instanceof Error ? e.message : e);
     return simpleGrade(exercises, answers);
   }

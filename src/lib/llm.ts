@@ -9,10 +9,33 @@ import { z } from "zod";
  */
 export type AiProvider = "claude" | "ollama";
 
+/** Clé Claude présente et bien écrite (« sk-ant-… ») ? Une clé d'exemple ou mal copiée est ignorée. */
+function claudeKeyLooksValid() {
+  const key = process.env.ANTHROPIC_API_KEY?.trim() ?? "";
+  return /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(key);
+}
+
+/** Vrai quand Claude a refusé la clé : on passe alors à l'IA gratuite jusqu'au redémarrage. */
+let claudeKeyRejected = false;
+
 export function aiProvider(): AiProvider | null {
-  if (process.env.ANTHROPIC_API_KEY) return "claude";
+  const claudeOk = claudeKeyLooksValid();
+  if (claudeOk && !claudeKeyRejected) return "claude";
   if (process.env.OLLAMA_URL) return "ollama";
-  return null;
+  // Clé refusée et pas d'IA gratuite : on garde Claude pour afficher le message « clé pas valide »
+  return claudeOk ? "claude" : null;
+}
+
+/**
+ * Après une erreur de Claude : si la clé est refusée (401), on passe à l'IA gratuite (Ollama).
+ * Renvoie vrai si l'appel peut être refait avec Ollama.
+ */
+export function switchToLocalAi(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (status !== 401) return false;
+  if (!claudeKeyRejected) console.error("[pensa] clé ANTHROPIC_API_KEY refusée : Pensa utilise l'IA gratuite (Ollama) si elle est configurée");
+  claudeKeyRejected = true;
+  return aiProvider() === "ollama";
 }
 
 export const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:3b";

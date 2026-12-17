@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { SubjectInsights } from "@/lib/stats";
-import { aiProvider, ollamaChat } from "@/lib/llm";
+import { aiProvider, ollamaChat, switchToLocalAi } from "@/lib/llm";
 import type { Locale } from "@/lib/i18n/config";
 import type { TFunction } from "@/lib/i18n/translate-core";
 
@@ -90,6 +90,7 @@ export async function generateTeachingAdvice(input: AdviceInput): Promise<Advice
       .trim();
     return text ? { content: cleanLocal(text), source: "ia" } : { content: ruleBasedAdvice(input), source: "regles" };
   } catch (e) {
+    if (switchToLocalAi(e)) return generateTeachingAdvice(input);
     if (e instanceof Anthropic.AuthenticationError) console.error("[pensa] clé ANTHROPIC_API_KEY invalide");
     else if (e instanceof Anthropic.RateLimitError) console.error("[pensa] limite de requêtes IA atteinte");
     else if (e instanceof Anthropic.APIError) console.error(`[pensa] erreur API IA (${e.status})`, e.message);

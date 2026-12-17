@@ -77,13 +77,14 @@ Pensa choisit l'IA tout seul, dans cet ordre :
 
 | | IA | Prix | Quand |
 |---|---|---|---|
-| 1 | **Claude** (Anthropic) | payant à l'usage, meilleure qualité | si `ANTHROPIC_API_KEY` est remplie |
+| 1 | **Claude** (Anthropic) | payant à l'usage, meilleure qualité | si `ANTHROPIC_API_KEY` est remplie avec une vraie clé (`sk-ant-…`) |
 | 2 | **Ollama** avec `qwen2.5:3b` | **gratuit**, sans clé, sans limite, marche sans internet | sinon (déjà lancé avec Docker) |
 | 3 | Sans IA | gratuit | si aucune des deux n'est disponible : conseils, indices et correction simples |
 
 - Avec Docker, le service `ollama` démarre avec l'application, et `ollama-pull` télécharge le modèle **la première fois** (environ 2 Go). Pendant ce téléchargement, Pensa utilise les réponses simples sans IA ; l'assistant de cours affiche « Le modèle IA gratuit est en cours de téléchargement ».
 - Il faut environ **4 Go de RAM libre**. Sans carte graphique, un indice prend quelques secondes et une longue réponse de l'assistant peut prendre une minute ou plus.
 - Le petit modèle gratuit est moins précis que Claude. Pensa vérifie donc qu'un indice ne contient pas la réponse attendue (sinon il donne un indice simple), et une réponse identique à la réponse attendue est toujours comptée juste. Les photos et les PDF des exercices ne sont lus que par Claude.
+- Si Claude refuse la clé (clé fausse ou expirée), Pensa passe tout seul à Ollama jusqu'au prochain redémarrage. Une clé d'exemple (pas `sk-ant-…`) est ignorée.
 - Pour voir l'IA utilisée : `http://localhost:3000/api/health` (champ `ia`).
 - Pour un meilleur modèle gratuit (plus lent) : `OLLAMA_MODEL=qwen2.5:7b` dans `.env`, puis `docker compose up -d`.
 
